@@ -70,6 +70,7 @@ RUN apt update && \
         build-essential ca-certificates curl git \
         libssl-dev libbz2-dev libreadline-dev libsqlite3-dev \
         llvm libncursesw5-dev libxml2-dev libxmlsec1-dev libffi-dev liblzma-dev \
+        libgdbm-dev libgdbm-compat-dev `# For _gdbm and _dbm, without which dbm.gnu and dbm.ndbm do not import` \
         libmpdec-dev `# For _decimal; 3.15 no longer falls back to the bundled copy` \
         libzstd-dev `# For _zstd, without which compression.zstd does not import` \
         make tk-dev unzip wget xz-utils zlib1g-dev
@@ -224,6 +225,7 @@ RUN apt update && \
         less \
         libc6-dbg `# For gdb to show libc source (cs50/codespace installs the sources)` \
         libclang-rt-21-dev `# For clang` \
+        libgdbm6t64 libgdbm-compat4t64 `# Runtime packages for Python's _gdbm and _dbm` \
         liblapack3 `# For R` \
         libmagic-dev `# For style50` \
         libmpdec4 `# Runtime package for Python's _decimal` \
@@ -231,6 +233,7 @@ RUN apt update && \
         libpango-1.0-0 libharfbuzz0b libpangoft2-1.0-0 `# For render50` \
         libpangocairo-1.0-0 `# For R` \
         libtiff6 `# For R` \
+        libtk8.6 `# Runtime package for Python's _tkinter, which the builder's tk-dev builds` \
         libxt6 `# For R` \
         libgmp-dev `# For gem` \
         libffi-dev `# For gem` \
