@@ -153,6 +153,9 @@ run "$IMAGE" bash --login -c '
     python -c "import bz2, ctypes, curses, decimal, lzma, readline, sqlite3, ssl, zlib" || exit 1
     python -c "import decimal, sys; sys.exit(0 if decimal.__name__ and \"_decimal\" in sys.modules else \"decimal is the pure-Python fallback, _decimal did not build\")" || exit 1
 
+    # zstd: CPython builds _zstd only if the builder has libzstd-dev, and compression.zstd does not import without it
+    python -c "from compression import zstd; data = b\"cs50\" * 1000; assert zstd.decompress(zstd.compress(data)) == data" || { echo "compression.zstd does not work; _zstd did not build" >&2; exit 1; }
+
     # Security floors pinned in the Dockerfile are what the image carries
     pip install --quiet --no-index --dry-run "pip>=26.2.2" "certifi>=2026.10.19" || { echo "pip/certifi below pinned floor" >&2; exit 1; }
 
@@ -204,6 +207,48 @@ EOF
     sqlite3 --version | grep -q "^3\." || { echo "sqlite3 failed" >&2; exit 1; }
     echo "SELECT 1;" | sqlite3 -list | grep -qx 1 || { echo "sqlite3 query failed" >&2; exit 1; }
     test "$(type -P sqlite3)" = /opt/cs50/bin/sqlite3 || exit 1
+'
+
+echo "- RubyGems is the version the Dockerfile asks for (gem update --system exits 0 even when it fails to install the update)"
+want=$(sed -n 's/.*gem update --system \([0-9][0-9A-Za-z.]*\).*/\1/p' "$(dirname "$0")/../Dockerfile" | head -n 1)
+got=$(run "$IMAGE" bash --login -c 'gem --version')
+test -n "$want" && test "$got" = "$want" || { echo "gem is ${got:-?}, but the Dockerfile asks for ${want:-?}" >&2; exit 1; }
+
+echo "- sqlite3 has the plain prompts and no banner, shows NULL as NULL, and opens a database whose name starts with a dot"
+run "$IMAGE" bash --login -c '
+    cd "$(mktemp -d)"
+
+    # With SQL on stdin, as `sqlite3 file.db < file.sql` and check50 run it
+    out=$(echo "CREATE TABLE t (x); INSERT INTO t VALUES (NULL); SELECT x FROM t;" | sqlite3 test.db 2>&1) &&
+        grep -qx "| NULL |" <<< "$out" || { printf "NULL is not shown as NULL with SQL on stdin:\n%s\n" "$out" >&2; exit 1; }
+
+    # At the prompt on a terminal (script provides one), with a statement that spans two lines
+    out=$(printf "SELECT x\nFROM t;\n.quit\n" | script -qc "sqlite3 test.db" /dev/null 2>&1 | tr -d "\r")
+    grep -qx "| NULL |" <<< "$out" || { printf "NULL is not shown as NULL at the prompt:\n%s\n" "$out" >&2; exit 1; }
+    grep -qx "sqlite> SELECT x" <<< "$out" && grep -qx "   \.\.\.> FROM t;" <<< "$out" || { printf "sqlite3 does not show the sqlite> and ...> prompts:\n%s\n" "$out" >&2; exit 1; }
+    ! grep -q "SQLite version" <<< "$out" || { printf "sqlite3 prints its banner (shell.c.patch did not take effect):\n%s\n" "$out" >&2; exit 1; }
+
+    # A dot-command after the name of a database still runs
+    test "$(sqlite3 test.db .tables < /dev/null)" = t || { echo "sqlite3 test.db .tables did not list the table" >&2; exit 1; }
+
+    # A database whose name starts with a dot is opened, not run as a dot-command (as sqlite3 itself would since 3.55):
+    # with SQL on stdin, when another argument follows it, and at the prompt
+    echo "CREATE TABLE h (x); INSERT INTO h VALUES (50);" | sqlite3 .hidden.db && test -f .hidden.db &&
+        echo "SELECT x FROM h;" | sqlite3 .hidden.db | grep -qx "| 50 |" || { echo "sqlite3 does not open a database named .hidden.db" >&2; exit 1; }
+    test "$(sqlite3 .hidden.db .tables < /dev/null)" = h || { echo "sqlite3 .hidden.db .tables did not list the table" >&2; exit 1; }
+    out=$(printf "SELECT x FROM h;\n.quit\n" | script -qc "sqlite3 .hidden.db" /dev/null 2>&1 | tr -d "\r")
+    grep -qx "| 50 |" <<< "$out" || { printf "sqlite3 does not open .hidden.db at the prompt:\n%s\n" "$out" >&2; exit 1; }
+
+    # ... and is created at the prompt once the wrapper has asked, without an error
+    out=$(printf "y\n.quit\n" | script -qc "sqlite3 .new.db" /dev/null 2>&1 | tr -d "\r")
+    test -s .new.db && ! grep -q "Error" <<< "$out" || { printf "sqlite3 .new.db did not create and open the database:\n%s\n" "$out" >&2; exit 1; }
+
+    # A dot-command typed in place of a database is asked about like any other new name, and answering y creates
+    # that file alone (sqlite3 would otherwise run it and then create a database named VACUUM;). Typed before a
+    # database, it is left to sqlite3 and creates nothing.
+    printf "y\n.quit\n" | script -qc "sqlite3 .tables" /dev/null > /dev/null 2>&1
+    sqlite3 .schema test.db < /dev/null > /dev/null 2>&1
+    test "$(ls -A | sort | tr "\n" " ")" = ".hidden.db .new.db .tables test.db " || { echo "unexpected files left by sqlite3: $(ls -A | sort | tr "\n" " ")" >&2; exit 1; }
 '
 
 echo "- http-server serves a directory listing through the patched index.js"

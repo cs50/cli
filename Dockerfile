@@ -71,6 +71,7 @@ RUN apt update && \
         libssl-dev libbz2-dev libreadline-dev libsqlite3-dev \
         llvm libncursesw5-dev libxml2-dev libxmlsec1-dev libffi-dev liblzma-dev \
         libmpdec-dev `# For _decimal; 3.15 no longer falls back to the bundled copy` \
+        libzstd-dev `# For _zstd, without which compression.zstd does not import` \
         make tk-dev unzip wget xz-utils zlib1g-dev
 
 
@@ -121,8 +122,10 @@ RUN apt update && \
 
 # Install Ruby packages
 # RubyGems 4.0.x is the line Ruby 4.0 itself ships; 4.1.x is a feature release
+# The check after the update is there because of https://github.com/ruby/rubygems/issues/10173
 RUN echo "gem: --no-document" > /etc/gemrc && \
     gem update --system 4.0.25 && \
+    { test "$(gem --version)" = 4.0.25 || { echo "RubyGems is $(gem --version), not 4.0.25; gem update --system exits 0 even when it fails to install the update" >&2; exit 1; }; } && \
     gem install --force \
         jekyll \
         pygments.rb \
@@ -134,6 +137,9 @@ RUN echo "gem: --no-document" > /etc/gemrc && \
 # Install SQLite 3.5x
 # https://www.sqlite.org/download.html
 # https://www.sqlite.org/howtocompile.html#compiling_the_command_line_interface
+# https://www.sqlite.org/cliprompt.html
+# SQLITE_PS1 and SQLITE_PS2 keep the plain `sqlite> ` and `   ...> ` prompts. Since 3.54 the shell otherwise
+# shows the version and filename in color, and SQLITE_OMIT_DYNAPROMPT, which this used to pass, no longer exists.
 COPY shell.c.patch /tmp
 RUN cd /tmp && \
     curl --remote-name https://www.sqlite.org/2026/sqlite-amalgamation-3550000.zip && \
@@ -141,7 +147,7 @@ RUN cd /tmp && \
     rm --force sqlite-amalgamation-3550000.zip && \
     cd sqlite-amalgamation-3550000 && \
     patch shell.c < /tmp/shell.c.patch && \
-    gcc -D HAVE_READLINE -D SQLITE_DEFAULT_FOREIGN_KEYS=1 -D SQLITE_OMIT_DYNAPROMPT=1 shell.c sqlite3.c -lpthread -ldl -lm -lreadline -lncurses -o /usr/local/bin/sqlite3 && \
+    gcc -D HAVE_READLINE -D SQLITE_DEFAULT_FOREIGN_KEYS=1 -D 'SQLITE_PS1="sqlite> "' -D 'SQLITE_PS2="   ...> "' shell.c sqlite3.c -lpthread -ldl -lm -lreadline -lncurses -o /usr/local/bin/sqlite3 && \
     cd .. && \
     rm --force --recursive sqlite-amalgamation-3550000 && \
     rm --force /tmp/shell.c.patch
@@ -229,6 +235,7 @@ RUN apt update && \
         libgmp-dev `# For gem` \
         libffi-dev `# For gem` \
         libyaml-0-2 `# Runtime package for gem` \
+        libzstd1 `# Runtime package for Python's _zstd` \
         man \
         man-db \
         nano \

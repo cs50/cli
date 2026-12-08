@@ -2,9 +2,21 @@
 
 . /opt/cs50/lib/cli
 
+# Arguments for sqlite3 itself. It runs its first non-option argument as a dot-command, rather than opening it
+# as a database, if that starts with a dot and a lowercase letter (e.g., `sqlite3 .hidden.db`). Here, a first
+# argument like that is a database if it is the only argument (as below) or names a file, so pass it as ./name.
+# One that follows an option (e.g., `sqlite3 -readonly .hidden.db`) is left to sqlite3.
+args=("$@")
+if [[ "$1" == .[abcdefghijklmnopqrstuvwxyz]* ]] && [[ $# -eq 1 || -f "$1" ]]; then
+    args[0]="./$1"
+fi
+
+# -nullvalue has to follow -table, since choosing an output mode resets how NULL is shown (as does choosing
+# one later, with another option or with .mode)
+
 # If data is coming from stdin (pipe or redirection)
 if [[ -p /dev/stdin || ! -t 0 ]]; then
-    /usr/local/bin/sqlite3 -nullvalue NULL -table "$@" < /dev/stdin
+    /usr/local/bin/sqlite3 -table -nullvalue NULL "${args[@]}" < /dev/stdin
     exit $?
 fi
 
@@ -26,8 +38,8 @@ elif [[ $# -eq 1 ]] && [[ ! "$1" =~ ^- ]]; then
                 exit 1
             fi
         fi
-        /usr/local/bin/sqlite3 "$@" "VACUUM;" # https://stackoverflow.com/a/51455470
+        /usr/local/bin/sqlite3 "${args[@]}" "VACUUM;" # https://stackoverflow.com/a/51455470
     fi
 fi
 
-/usr/local/bin/sqlite3 -nullvalue NULL -table "$@"
+/usr/local/bin/sqlite3 -table -nullvalue NULL "${args[@]}"
