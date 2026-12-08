@@ -134,6 +134,9 @@ RUN echo "gem: --no-document" > /etc/gemrc && \
 # Install SQLite 3.5x
 # https://www.sqlite.org/download.html
 # https://www.sqlite.org/howtocompile.html#compiling_the_command_line_interface
+# https://www.sqlite.org/cliprompt.html
+# SQLITE_PS1 and SQLITE_PS2 keep the plain `sqlite> ` and `   ...> ` prompts. Since 3.54 the shell otherwise
+# shows the version and filename in color, and SQLITE_OMIT_DYNAPROMPT, which this used to pass, no longer exists.
 COPY shell.c.patch /tmp
 RUN cd /tmp && \
     curl --remote-name https://www.sqlite.org/2026/sqlite-amalgamation-3550000.zip && \
@@ -141,7 +144,7 @@ RUN cd /tmp && \
     rm --force sqlite-amalgamation-3550000.zip && \
     cd sqlite-amalgamation-3550000 && \
     patch shell.c < /tmp/shell.c.patch && \
-    gcc -D HAVE_READLINE -D SQLITE_DEFAULT_FOREIGN_KEYS=1 -D SQLITE_OMIT_DYNAPROMPT=1 shell.c sqlite3.c -lpthread -ldl -lm -lreadline -lncurses -o /usr/local/bin/sqlite3 && \
+    gcc -D HAVE_READLINE -D SQLITE_DEFAULT_FOREIGN_KEYS=1 -D 'SQLITE_PS1="sqlite> "' -D 'SQLITE_PS2="   ...> "' shell.c sqlite3.c -lpthread -ldl -lm -lreadline -lncurses -o /usr/local/bin/sqlite3 && \
     cd .. && \
     rm --force --recursive sqlite-amalgamation-3550000 && \
     rm --force /tmp/shell.c.patch
