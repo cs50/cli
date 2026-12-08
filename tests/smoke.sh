@@ -209,6 +209,11 @@ EOF
     test "$(type -P sqlite3)" = /opt/cs50/bin/sqlite3 || exit 1
 '
 
+echo "- RubyGems is the version the Dockerfile asks for (gem update --system exits 0 even when it fails to install the update)"
+want=$(sed -n 's/.*gem update --system \([0-9][0-9A-Za-z.]*\).*/\1/p' "$(dirname "$0")/../Dockerfile" | head -n 1)
+got=$(run "$IMAGE" bash --login -c 'gem --version')
+test -n "$want" && test "$got" = "$want" || { echo "gem is ${got:-?}, but the Dockerfile asks for ${want:-?}" >&2; exit 1; }
+
 echo "- sqlite3 has the plain prompts and no banner, shows NULL as NULL, and opens a database whose name starts with a dot"
 run "$IMAGE" bash --login -c '
     cd "$(mktemp -d)"

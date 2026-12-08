@@ -122,8 +122,10 @@ RUN apt update && \
 
 # Install Ruby packages
 # RubyGems 4.0.x is the line Ruby 4.0 itself ships; 4.1.x is a feature release
+# The check after the update is there because of https://github.com/ruby/rubygems/issues/10173
 RUN echo "gem: --no-document" > /etc/gemrc && \
     gem update --system 4.0.25 && \
+    { test "$(gem --version)" = 4.0.25 || { echo "RubyGems is $(gem --version), not 4.0.25; gem update --system exits 0 even when it fails to install the update" >&2; exit 1; }; } && \
     gem install --force \
         jekyll \
         pygments.rb \
