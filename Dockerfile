@@ -34,10 +34,10 @@ RUN cd /tmp && \
 # https://jdk.java.net/27/
 RUN cd /tmp && \
     if [ "$BUILDARCH" = "arm64" ]; then ARCH="aarch64"; else ARCH="x64"; fi && \
-    curl --remote-name https://download.java.net/java/GA/jdk27.0.1.0.3/b14170c9b2de463d9b89442c6db3e384/1/GPL/openjdk-27.0.1.0.3_linux-${ARCH}_bin.tar.gz && \
-    tar xzf openjdk-27.0.1.0.3_linux-${ARCH}_bin.tar.gz && \
-    rm --force openjdk-27.0.1.0.3_linux-${ARCH}_bin.tar.gz && \
-    mv jdk-27.0.1.0.3 /opt/jdk && \
+    curl --remote-name https://download.java.net/java/GA/jdk27.0.1.1/c3a705caf5044be8aa0b09e62be69b20/4/GPL/openjdk-27.0.1.1_linux-${ARCH}_bin.tar.gz && \
+    tar xzf openjdk-27.0.1.1_linux-${ARCH}_bin.tar.gz && \
+    rm --force openjdk-27.0.1.1_linux-${ARCH}_bin.tar.gz && \
+    mv jdk-27.0.1.1 /opt/jdk && \
     mkdir --parent /opt/bin && \
     ln --symbolic /opt/jdk/bin/* /opt/bin/ && \
     chmod a+rx /opt/bin/*
@@ -48,7 +48,7 @@ RUN cd /tmp && \
 # https://github.com/tj/n#installation
 RUN curl --location https://raw.githubusercontent.com/tj/n/master/bin/n --output /usr/local/bin/n && \
     chmod a+x /usr/local/bin/n && \
-    n 26.13.1
+    n 26.14.0
 
 
 # Install Node.js packages
@@ -107,21 +107,22 @@ RUN apt update && \
     apt clean && \
     rm --force --recursive /var/lib/apt/lists/* && \
     cd /tmp && \
-    curl https://cache.ruby-lang.org/pub/ruby/4.0/ruby-4.0.9.tar.gz --output ruby-4.0.9.tar.gz && \
-    tar xzf ruby-4.0.9.tar.gz && \
-    rm --force ruby-4.0.9.tar.gz && \
-    cd ruby-4.0.9 && \
+    curl https://cache.ruby-lang.org/pub/ruby/4.0/ruby-4.0.10.tar.gz --output ruby-4.0.10.tar.gz && \
+    tar xzf ruby-4.0.10.tar.gz && \
+    rm --force ruby-4.0.10.tar.gz && \
+    cd ruby-4.0.10 && \
     if [ "$BUILDARCH" = "arm64" ]; then ASFLAGS=-mbranch-protection=pac-ret; else ASFLAGS=; fi && \
     ASFLAGS=${ASFLAGS} CFLAGS=-Os ./configure --disable-install-doc --enable-load-relative && \
     make && \
     make install && \
     cd .. && \
-    rm --force --recursive ruby-4.0.9
+    rm --force --recursive ruby-4.0.10
 
 
 # Install Ruby packages
+# RubyGems 4.0.x is the line Ruby 4.0 itself ships; 4.1.x is a feature release
 RUN echo "gem: --no-document" > /etc/gemrc && \
-    gem update --system 4.0.24 && \
+    gem update --system 4.0.25 && \
     gem install --force \
         jekyll \
         pygments.rb \
