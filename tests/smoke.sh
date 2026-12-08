@@ -156,6 +156,12 @@ run "$IMAGE" bash --login -c '
     # zstd: CPython builds _zstd only if the builder has libzstd-dev, and compression.zstd does not import without it
     python -c "from compression import zstd; data = b\"cs50\" * 1000; assert zstd.decompress(zstd.compress(data)) == data" || { echo "compression.zstd does not work; _zstd did not build" >&2; exit 1; }
 
+    # dbm.gnu and dbm.ndbm: _gdbm and _dbm are built against libgdbm-dev and libgdbm-compat-dev in the builder and load only if the final stage has libgdbm and libgdbm-compat
+    python -c "import dbm.gnu, dbm.ndbm, tempfile; d = tempfile.mkdtemp(); g = dbm.gnu.open(d + \"/gnu\", \"c\"); g[\"k\"] = \"v\"; assert g[\"k\"] == b\"v\"; g.close(); n = dbm.ndbm.open(d + \"/ndbm\", \"c\"); n[\"k\"] = \"v\"; assert n[\"k\"] == b\"v\"; n.close()" || { echo "dbm.gnu or dbm.ndbm does not work; _gdbm or _dbm did not build, or libgdbm is missing from the final stage" >&2; exit 1; }
+
+    # No stdlib extension module is missing: configure found what each one needs in the builder
+    python -c "import sysconfig, sys; m = sorted(k[7:-6].lower() for k, v in sysconfig.get_config_vars().items() if k.startswith(\"MODULE_\") and k.endswith(\"_STATE\") and v == \"missing\"); sys.exit(f\"CPython did not build {m}; the builder lacks their -dev packages\" if m else 0)" || exit 1
+
     # Security floors pinned in the Dockerfile are what the image carries
     pip install --quiet --no-index --dry-run "pip>=26.2.2" "certifi>=2026.10.19" || { echo "pip/certifi below pinned floor" >&2; exit 1; }
 
