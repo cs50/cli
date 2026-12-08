@@ -71,6 +71,7 @@ RUN apt update && \
         libssl-dev libbz2-dev libreadline-dev libsqlite3-dev \
         llvm libncursesw5-dev libxml2-dev libxmlsec1-dev libffi-dev liblzma-dev \
         libmpdec-dev `# For _decimal; 3.15 no longer falls back to the bundled copy` \
+        libzstd-dev `# For _zstd, without which compression.zstd does not import` \
         make tk-dev unzip wget xz-utils zlib1g-dev
 
 
@@ -232,6 +233,7 @@ RUN apt update && \
         libgmp-dev `# For gem` \
         libffi-dev `# For gem` \
         libyaml-0-2 `# Runtime package for gem` \
+        libzstd1 `# Runtime package for Python's _zstd` \
         man \
         man-db \
         nano \

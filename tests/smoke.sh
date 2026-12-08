@@ -153,6 +153,9 @@ run "$IMAGE" bash --login -c '
     python -c "import bz2, ctypes, curses, decimal, lzma, readline, sqlite3, ssl, zlib" || exit 1
     python -c "import decimal, sys; sys.exit(0 if decimal.__name__ and \"_decimal\" in sys.modules else \"decimal is the pure-Python fallback, _decimal did not build\")" || exit 1
 
+    # zstd: CPython builds _zstd only if the builder has libzstd-dev, and compression.zstd does not import without it
+    python -c "from compression import zstd; data = b\"cs50\" * 1000; assert zstd.decompress(zstd.compress(data)) == data" || { echo "compression.zstd does not work; _zstd did not build" >&2; exit 1; }
+
     # Security floors pinned in the Dockerfile are what the image carries
     pip install --quiet --no-index --dry-run "pip>=26.2.2" "certifi>=2026.10.19" || { echo "pip/certifi below pinned floor" >&2; exit 1; }
 
