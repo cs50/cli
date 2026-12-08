@@ -159,8 +159,13 @@ run "$IMAGE" bash --login -c '
     # dbm.gnu and dbm.ndbm: _gdbm and _dbm are built against libgdbm-dev and libgdbm-compat-dev in the builder and load only if the final stage has libgdbm and libgdbm-compat
     python -c "import dbm.gnu, dbm.ndbm, tempfile; d = tempfile.mkdtemp(); g = dbm.gnu.open(d + \"/gnu\", \"c\"); g[\"k\"] = \"v\"; assert g[\"k\"] == b\"v\"; g.close(); n = dbm.ndbm.open(d + \"/ndbm\", \"c\"); n[\"k\"] = \"v\"; assert n[\"k\"] == b\"v\"; n.close()" || { echo "dbm.gnu or dbm.ndbm does not work; _gdbm or _dbm did not build, or libgdbm is missing from the final stage" >&2; exit 1; }
 
-    # No stdlib extension module is missing: configure found what each one needs in the builder
+    # tkinter: _tkinter is built against tk-dev in the builder and loads only if the final stage has libtk (no display is needed for this)
+    python -c "import tkinter, turtle; assert tkinter.Tcl().eval(\"expr 6 * 7\") == \"42\"" || { echo "tkinter does not load; _tkinter did not build, or libtk is missing from the final stage" >&2; exit 1; }
+
+    # No stdlib extension module is missing: configure found what each one needs in the builder ...
     python -c "import sysconfig, sys; m = sorted(k[7:-6].lower() for k, v in sysconfig.get_config_vars().items() if k.startswith(\"MODULE_\") and k.endswith(\"_STATE\") and v == \"missing\"); sys.exit(f\"CPython did not build {m}; the builder lacks their -dev packages\" if m else 0)" || exit 1
+    # ... and every one that was built loads in the final stage, which has to carry its runtime library
+    python -c "import importlib, pathlib, sysconfig; [importlib.import_module(p.name.split(\".\")[0]) for p in sorted(pathlib.Path(sysconfig.get_config_var(\"DESTSHARED\")).glob(\"*.so\"))]" || { echo "an extension module in lib-dynload does not load; its runtime library is missing from the final stage" >&2; exit 1; }
 
     # Security floors pinned in the Dockerfile are what the image carries
     pip install --quiet --no-index --dry-run "pip>=26.2.2" "certifi>=2026.10.19" || { echo "pip/certifi below pinned floor" >&2; exit 1; }

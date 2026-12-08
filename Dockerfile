@@ -233,6 +233,7 @@ RUN apt update && \
         libpango-1.0-0 libharfbuzz0b libpangoft2-1.0-0 `# For render50` \
         libpangocairo-1.0-0 `# For R` \
         libtiff6 `# For R` \
+        libtk8.6 `# Runtime package for Python's _tkinter, which the builder's tk-dev builds` \
         libxt6 `# For R` \
         libgmp-dev `# For gem` \
         libffi-dev `# For gem` \
