@@ -84,16 +84,16 @@ RUN apt update && \
 # extension modules; --without-tests and --disable-static were never CPython options
 # (configure warned "unrecognized options" and shipped the 176 MB test suite).
 RUN cd /tmp && \
-    curl --remote-name https://www.python.org/ftp/python/3.15.2/Python-3.15.2.tgz && \
-    tar xzf Python-3.15.2.tgz && \
-    rm --force Python-3.15.2.tgz && \
-    cd Python-3.15.2 && \
+    curl --remote-name https://www.python.org/ftp/python/3.15.3/Python-3.15.3.tgz && \
+    tar xzf Python-3.15.3.tgz && \
+    rm --force Python-3.15.3.tgz && \
+    cd Python-3.15.3 && \
     CFLAGS="-Os" ./configure --disable-test-modules --enable-optimizations --enable-shared --with-lto && \
     make -j "$(nproc)" `# PGO's two compiles and the LTO link now really run; serial, they take most of the build` && \
     make install && \
     ldconfig `# libpython is now a shared library in /usr/local/lib` && \
     cd .. && \
-    rm --force --recursive Python-3.15.2 && \
+    rm --force --recursive Python-3.15.3 && \
     ln --relative --symbolic /usr/local/bin/pip3 /usr/local/bin/pip && \
     ln --relative --symbolic /usr/local/bin/python3 /usr/local/bin/python && \
     pip3 install --no-cache-dir --upgrade "pip>=26.2.2" `# GHSA-6q48-6c7w-9gw2`
