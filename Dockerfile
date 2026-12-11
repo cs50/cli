@@ -321,6 +321,14 @@ COPY ./opt /opt
 RUN chmod a+rx /opt/cs50/bin/*
 
 
+# Create a directory that Ubuntu's openssl.cnf includes
+# https://github.com/cs50/cli/issues/261
+# Only the crypto-config package, which the image does not install, creates it. While
+# etc/ssl/openssl.conf.d/cs50.cnf sets nodejs_conf, Node.js 14 (from 14.20.0) and 16 (from 16.16.0)
+# exit with "OpenSSL configuration error" when it is missing. Temporary: remove together with that file.
+RUN mkdir --parents /var/lib/crypto-config/profiles/current/openssl.conf.d
+
+
 # Disable bracketed paste
 # https://bugs.launchpad.net/ubuntu/+source/bash/+bug/1926256
 RUN echo >> /etc/inputrc && \
