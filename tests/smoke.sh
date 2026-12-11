@@ -178,6 +178,36 @@ run "$IMAGE" bash --login -c '
     out=$(style50 a.py 2>&1) || { printf "style50 failed:\n%s\n" "$out" >&2; exit 1; }
 '
 
+echo "- TLS ClientHello fits in one TCP segment (no post-quantum key share), for Python, openssl, and Node.js alike (#261)"
+run "$IMAGE" bash --login -c '
+    openssl list -providers | grep -q "OpenSSL Default Provider" || { echo "openssl.conf.d drop-in broke provider loading" >&2; exit 1; }
+    python - <<"EOF" || exit 1
+import socket, ssl, subprocess, threading
+server = socket.socket(); server.bind(("127.0.0.1", 0)); server.listen(1); server.settimeout(10)
+port = server.getsockname()[1]
+def client_hello(connect):
+    hello = []
+    def sink():
+        try: conn, _ = server.accept(); conn.settimeout(10); hello.append(conn.recv(65536)); conn.close()
+        except OSError: pass
+    t = threading.Thread(target=sink); t.start(); connect(); t.join()
+    # A handshake record (0x16) carrying a ClientHello (0x01): a client that cannot build one sends a short alert or nothing
+    assert hello and hello[0][:1] == b"\x16" and hello[0][5:6] == b"\x01", f"{connect.__name__} sent no TLS ClientHello (first bytes: {hello[0][:7].hex() if hello else None}); TLS is broken in the image: is the openssl.conf.d drop-in valid?"
+    return len(hello[0])
+def python():
+    try: ssl.create_default_context().wrap_socket(socket.create_connection(("127.0.0.1", port)), server_hostname="pypi.org")
+    except Exception: pass
+def openssl():
+    subprocess.run(["openssl", "s_client", "-connect", f"127.0.0.1:{port}", "-servername", "pypi.org"], stdin=subprocess.DEVNULL, capture_output=True, timeout=30)
+def node():
+    subprocess.run(["node", "-e", f"require(`tls`).connect({port}, `127.0.0.1`, {{servername: `pypi.org`}}).on(`error`, () => {{}})"], stdin=subprocess.DEVNULL, capture_output=True, timeout=30)
+for name, connect in ("python", python), ("openssl", openssl), ("node", node):
+    n = client_hello(connect)
+    assert n < 1400, f"{name} ClientHello is {n} bytes (post-quantum key share offered; openssl.conf.d drop-in not in effect)"
+EOF
+    test -d /var/lib/crypto-config/profiles/current/openssl.conf.d || { echo "/var/lib/crypto-config/profiles/current/openssl.conf.d is missing (the Dockerfile creates it): while the openssl.conf.d drop-in sets nodejs_conf, Node.js 14 (from 14.20.0) and 16 (from 16.16.0) would not start" >&2; exit 1; }
+'
+
 echo "- language toolchains are on PATH and compile, link, and run"
 run "$IMAGE" bash --login -c '
     cd "$(mktemp -d)"

@@ -1,0 +1,39 @@
+# Temporary. OpenSSL >= 3.5 offers the hybrid post-quantum key share X25519MLKEM768 by default,
+# which grows the TLS ClientHello past one TCP segment; some network paths (e.g., codespaces to
+# pypi.org) drop such handshakes. Take only that group out of the default list, so that the
+# ClientHello fits in one segment again and every classical group is still offered.
+#
+# This applies to whatever uses the system OpenSSL, as a client or as a server (Python and pip,
+# curl, Ruby, apt), unless it sets its own groups. Once those paths handle post-quantum
+# handshakes, delete three things: this file, the ClientHello check in tests/smoke.sh (which
+# fails without this file), and the directory that the Dockerfile creates for Node.js (see
+# below). https://github.com/cs50/cli/issues/261
+[openssl_init]
+ssl_conf = ssl_sect
+
+[ssl_sect]
+system_default = system_default_sect
+
+[system_default_sect]
+Groups = DEFAULT:-X25519MLKEM768
+
+# Node.js, and so npm, bundles its own OpenSSL. It reads this same file but starts from
+# nodejs_conf instead of openssl_conf, so give it TLS defaults of its own. Its list is spelled
+# out, and has no finite-field groups (ffdhe2048, ffdhe3072), because older Node.js releases
+# bundle OpenSSL 1.1.1 or 3.0: neither can parse the value above, and 1.1.1 does not know those
+# groups by name.
+#
+# Node.js 14 (from 14.20.0) and 16 (from 16.16.0) exit with "OpenSSL configuration error" when
+# nodejs_conf is set and a directory that Ubuntu's openssl.cnf includes is missing, so the
+# Dockerfile creates /var/lib/crypto-config/profiles/current/openssl.conf.d.
+[default]
+nodejs_conf = nodejs_init
+
+[nodejs_init]
+ssl_conf = nodejs_ssl_sect
+
+[nodejs_ssl_sect]
+system_default = nodejs_default_sect
+
+[nodejs_default_sect]
+Groups = X25519:P-256:X448:P-384:P-521
