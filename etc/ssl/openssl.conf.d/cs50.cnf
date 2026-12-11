@@ -1,0 +1,11 @@
+# Offer only classical key exchange. OpenSSL >= 3.5 also offers the hybrid post-quantum
+# X25519MLKEM768, which grows the ClientHello past one TCP segment; some network paths
+# (e.g., codespaces to pypi.org) drop such handshakes. https://github.com/cs50/cli/issues/261
+[openssl_init]
+ssl_conf = ssl_sect
+
+[ssl_sect]
+system_default = system_default_sect
+
+[system_default_sect]
+Groups = X25519:P-256:P-384
