@@ -12,6 +12,26 @@ HELPERS="/opt/cs50/lib/help50"
 # Ignore duplicates (but not commands that begin with spaces)
 export HISTCONTROL="ignoredups"
 
+# Commands whose errors help50 ignores, by name: when one of these exits non-zero, help50 neither
+# consults helpers nor offers further help, just as though the command had succeeded (e.g., check50
+# reports its results itself, so its errors aren't ones to explain). To ignore another command, add
+# its name here or, without rebuilding the image (e.g., in cs50/codespace, or via a Codespaces
+# secret), list it in HELP50_IGNORE in the environment, space-separated, e.g., "submit50 style50"
+IGNORED=(check50)
+
+# Whether COMMAND, as typed (e.g., check50 or /usr/local/bin/check50), is one whose errors are ignored
+function _help50_ignored() {
+    local command="$1" name
+    local -a extra
+    read -ra extra <<< "${HELP50_IGNORE:-}"
+    for name in "${IGNORED[@]}" "${extra[@]}"; do
+        if [[ "$command" == "$name" || "${command##*/}" == "$name" ]]; then
+            return 0
+        fi
+    done
+    return 1
+}
+
 function _help50() {
 
     # Get exit status of last command
@@ -53,7 +73,7 @@ function _help50() {
 
     # If last command erred (and is not ctl-c or ctl-z)
     # https://tldp.org/LDP/abs/html/exitcodes.html
-    if [[ $status -ne 0 && $status -ne 130 && $status -ne 148 ]]; then
+    if [[ $status -ne 0 && $status -ne 130 && $status -ne 148 ]] && ! _help50_ignored "$argv0"; then
 
         # Read typescript from disk, bounded: at most the first 64K (where the command line is
         # echoed) and the last 1M (where errors tend to be), so that a program that printed a
