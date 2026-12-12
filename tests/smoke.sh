@@ -54,6 +54,46 @@ run "$IMAGE" bash --login -c '
     test "$(cat /tmp/cmd)" = ./slow || exit 1
 '
 
+echo "- errors from ignored commands (check50, plus any in HELP50_IGNORE) are treated as successes"
+run "$IMAGE" bash --login -c '
+    export HELP50=$(mktemp)
+    _helped() { echo helped > /tmp/result; }
+    _helpful() { echo helpful > /tmp/result; }
+    _helpless() { echo helpless > /tmp/result; }
+    . /etc/profile.d/help50.sh
+    expect_hook() {
+        printf "$ %s\r\nsome error\r\n" "$1" > "$HELP50"
+        set -o history; history -s "$1"; set +o history
+        : > /tmp/result; false; _help50
+        test "$(cat /tmp/result)" = "$2" || exit 1
+    }
+
+    # check50 is ignored by default, whether typed by name, by path, or via help50
+    expect_hook "check50 cs50/problems/2026/x/hello" helped
+    test ! -s "$HELP50" || exit 1 # Typescript still truncated
+    expect_hook "/usr/local/bin/check50 x" helped
+    expect_hook "help50 check50 x" helped
+
+    # Other commands are not
+    expect_hook "style50 x" helpless
+
+    # Nor is a line of several commands, since the error could be any of theirs
+    expect_hook "check50 x && make foo" helpless
+    expect_hook "check50 x; make foo" helpless
+    expect_hook "check50 x | less" helpless
+
+    # HELP50_IGNORE extends the list without replacing it
+    export HELP50_IGNORE="submit50 style50"
+    expect_hook "style50 x" helped
+    expect_hook "check50 x" helped
+    expect_hook "./check50x" helpless
+
+    # A glob in HELP50_IGNORE is a name, not a pattern: it must not match files in the current directory
+    cd "$(mktemp -d)" && touch foo50
+    export HELP50_IGNORE="*50"
+    expect_hook "foo50" helpless
+'
+
 echo "- the prompt hook stays fast after a failed command printed a huge amount of output"
 run "$IMAGE" bash --login -c '
     export HELP50=$(mktemp)
