@@ -37,7 +37,7 @@ if [ `id -u` -ne 0 ]; then
 
     # History
     # https://www.shellhacks.com/tune-command-line-history-bash/
-    export HISTCONTROL='ignoredupes' # Ignore duplicates
+    export HISTCONTROL='ignoredups' # Ignore duplicates
     export PROMPT_COMMAND='history -a' # Store Bash History Immediately
 
     # Java

@@ -13,6 +13,9 @@ echo "- non-interactive login shell exits (help50 must not start without a termi
 run "$IMAGE" bash --login -c 'echo ok' | grep -qx ok
 echo true | run --interactive "$IMAGE" bash --login
 
+echo "- a command repeated in a row is saved to history once"
+run "$IMAGE" bash --login -c 'set -o history; history -c; history -s ls; history -s ls; test "$(history | wc -l)" -eq 1'
+
 echo "- runtime dependencies of help50 are installed"
 run "$IMAGE" bash --login -c 'for c in ansi2txt col file script fold; do command -v "$c" > /dev/null || { echo "missing $c" >&2; exit 1; }; done'
 
