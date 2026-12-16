@@ -44,7 +44,7 @@ if [[ "$output" =~ $regex ]]; then
         dir=$(_find -type f "$path")
         echo -n "There isn't a file called \`$path\` in your current directory."
         if [[ ! -z "$dir" ]]; then
-            echo " Did you mean to \`cd $dir\` first?"
+            printf ' Did you mean to `cd %q` first?\n' "$dir"
         else
             echo
         fi
@@ -57,7 +57,7 @@ if [[ "$output" =~ $regex ]]; then
         dir=$(_find -type f "$base")
         echo -n "There isn't a file called \`$path\` in your current directory."
         if [[ ! -z "$dir" ]]; then
-            echo " Did you mean to run \`python $dir/$base\` instead?"
+            printf ' Did you mean to run `python %q` instead?\n' "$dir/$base"
         else
             echo
         fi

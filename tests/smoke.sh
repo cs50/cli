@@ -55,6 +55,9 @@ run "$IMAGE" bash --login -c '
     test "$(echo "same name" | _find -type d)" = "my dirs"
     test "$(printf "same name" | _find -type f)" = "my files"
     test "$(_find -type d "same name" <<< unique)" = "my dirs"
+    printf -v name "unique\n"
+    touch "my dirs/$name"
+    test "$(_find -type f "$name" <<< unique)" = "my dirs"
 '
 
 echo "- _sure keeps a piped question separate from the answer"
@@ -64,6 +67,7 @@ run "$IMAGE" bash --login -c '
     printf "YES\n" | _sure "Continue?"
     printf y | _sure "Continue?"
     if echo no | _sure "Continue?"; then exit 1; fi
+    if printf " yes \n" | _sure "Continue?"; then exit 1; fi
     if _sure "Continue?" < /dev/null; then exit 1; fi
     if echo yes | _sure; then exit 1; fi
     if printf "Continue?\nyes\n" | _sure; then exit 1; fi
@@ -74,23 +78,44 @@ run "$IMAGE" bash --login -c '
     out=$(echo y | script -qec "$question" /dev/null)
     [[ "$out" == *"Continue [y/N] "* ]]
     if echo n | script -qec "$question" /dev/null > /dev/null; then exit 1; fi
+'
 
-    # Bare calls at a terminal return at once instead of waiting for text.
-    bare=". /opt/cs50/lib/cli; _alert; _ansi; _fold; _find; echo done"
-    out=$(timeout 5 script -qec "$bare" /dev/null < /dev/null)
-    [[ "$out" == *done* ]]
+echo "- bare CLI helpers return without reading from an idle terminal"
+run --tty "$IMAGE" timeout 5 bash --login -c '
+    set -e
+    test -t 0
+    . /opt/cs50/lib/cli
+    _alert
+    _ansi
+    _fold
+    if _find || _sure; then exit 1; fi
 '
 
 echo "- help50 formats a directory suggestion and keeps reply aliases in the shell"
 run "$IMAGE" bash --login -c '
     export WORKDIR=$(mktemp -d) HELP50=$(mktemp)
     . /etc/profile.d/help50.sh
-    cd "$WORKDIR" && mkdir -p src/demo docs && touch docs/demo || exit 1
+    cd "$WORKDIR" && mkdir -p "my files/demo" docs && touch docs/demo || exit 1
     printf "$ cd demo\r\nbash: cd: demo: No such file or directory\r\n" > "$HELP50"
     set -o history; history -s "cd demo"; set +o history
     false; _help50 > advice
-    grep -Fq "$(printf "\033[1mcd src\033[22m")" advice &&
+    grep -Fq "$(printf "\033[1mcd %s\033[22m" "my\ files")" advice &&
     test "${BASH_ALIASES[yes]}" = _rhetorical
+'
+
+echo "- help50 quotes paths with spaces in make and Python suggestions"
+run "$IMAGE" bash --login -c '
+    set -e
+    export WORKDIR=$(mktemp -d)
+    cd "$WORKDIR"
+    mkdir "my files"
+    touch "my files/demo.c" "my files/my demo.py" "my app.c"
+    helpers=/opt/cs50/lib/help50
+    make demo 2>&1 | "$helpers/make" | grep -Fq "\`cd my\ files\`"
+    make "my files" 2>&1 | "$helpers/make" | grep -Fq "\`cd my\ files\`"
+    make "my app.c" 2>&1 | "$helpers/make" | grep -Fq "\`make my\ app\`"
+    python "my demo.py" 2>&1 | "$helpers/python" | grep -Fq "\`cd my\ files\`"
+    python "wrong/my demo.py" 2>&1 | "$helpers/python" | grep -Fq "\`python my\ files/my\ demo.py\`"
 '
 
 echo "- _helpless gets the end of a failed command's long output, plus its command line"
