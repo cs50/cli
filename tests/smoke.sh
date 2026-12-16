@@ -28,6 +28,96 @@ run "$IMAGE" bash --login -c 'valgrind python x.py < /dev/null; test $? -eq 1' 2
 echo "- _fold wraps without a terminal"
 run "$IMAGE" bash --login -c '. /opt/cs50/lib/cli; TERM= _fold "$(printf "a %.0s" {1..100})"' | head -n 1 | grep -qE '^.{1,80}$'
 
+# Enable errexit inside each test body, after the login profile has run.
+echo "- CLI formatters accept pipes and prefer explicit text over redirected input"
+run "$IMAGE" bash --login -c '
+    set -e
+    . /opt/cs50/lib/cli
+    text=$(printf "%s\n" "-n" "Use \`ls\` or \\c")
+    expected=$(printf "\033[33m-n\nUse \033[1mls\033[22m or %s\033[39m" "\\c")
+    test "$(printf "%s\n" "$text" | _ansi | _alert)" = "$expected"
+    test "$(_alert "$(_ansi "$text" <<< ignored)" <<< ignored)" = "$expected"
+    test "$(_fold one two <<< ignored)" = "one two"
+    test "$(_ansi "" <<< ignored)" = ""
+    test "$(printf "%s" "-n" | _fold)" = "-n"
+'
+
+echo "- _find accepts a name on stdin with or without a type filter"
+run "$IMAGE" bash --login -c '
+    set -e
+    . /opt/cs50/lib/cli
+    WORKDIR=$(mktemp -d)
+    cd "$WORKDIR"
+    mkdir -p "my files" "my dirs/same name" .hidden
+    touch "my files/same name" "my files/unique" .hidden/unique
+    test "$(echo unique | _find)" = "my files"
+    test "$(echo "same name" | _find)" = ""
+    test "$(echo "same name" | _find -type d)" = "my dirs"
+    test "$(printf "same name" | _find -type f)" = "my files"
+    test "$(_find -type d "same name" <<< unique)" = "my dirs"
+    printf -v name "unique\n"
+    touch "my dirs/$name"
+    test "$(_find -type f "$name" <<< unique)" = "my dirs"
+'
+
+echo "- _sure keeps a piped question separate from the answer"
+run "$IMAGE" bash --login -c '
+    set -e
+    . /opt/cs50/lib/cli
+    printf "YES\n" | _sure "Continue?"
+    printf y | _sure "Continue?"
+    if echo no | _sure "Continue?"; then exit 1; fi
+    if printf " yes \n" | _sure "Continue?"; then exit 1; fi
+    if _sure "Continue?" < /dev/null; then exit 1; fi
+    if echo yes | _sure; then exit 1; fi
+    if printf "Continue?\nyes\n" | _sure; then exit 1; fi
+
+    # Give the answer on a terminal while stdin carries the question.
+    export SHELL=/bin/bash
+    question=". /opt/cs50/lib/cli; echo Continue | _sure"
+    out=$(echo y | script -qec "$question" /dev/null)
+    [[ "$out" == *"Continue [y/N] "* ]]
+    if echo n | script -qec "$question" /dev/null > /dev/null; then exit 1; fi
+'
+
+echo "- bare CLI helpers return without reading from an idle terminal"
+run --tty "$IMAGE" timeout 5 bash --login -c '
+    set -e
+    test -t 0
+    . /opt/cs50/lib/cli
+    _alert
+    _ansi
+    _fold
+    if _find || _sure; then exit 1; fi
+'
+
+echo "- help50 formats a directory suggestion and keeps reply aliases in the shell"
+run "$IMAGE" bash --login -c '
+    export WORKDIR=$(mktemp -d) HELP50=$(mktemp)
+    . /etc/profile.d/help50.sh
+    cd "$WORKDIR" && mkdir -p "my files/demo" docs && touch docs/demo || exit 1
+    printf "$ cd demo\r\nbash: cd: demo: No such file or directory\r\n" > "$HELP50"
+    set -o history; history -s "cd demo"; set +o history
+    false; _help50 > advice
+    grep -Fq "$(printf "\033[1mcd %s\033[22m" "my\ files")" advice &&
+    test "${BASH_ALIASES[yes]}" = _rhetorical
+'
+
+echo "- help50 quotes paths with spaces in make and Python suggestions"
+run "$IMAGE" bash --login -c '
+    set -e
+    export WORKDIR=$(mktemp -d)
+    cd "$WORKDIR"
+    mkdir "my files"
+    touch "my files/demo.c" "my files/my demo.py" "my app.c"
+    helpers=/opt/cs50/lib/help50
+    make demo 2>&1 | "$helpers/make" | grep -Fq "\`cd my\ files\`"
+    make "my files" 2>&1 | "$helpers/make" | grep -Fq "\`cd my\ files\`"
+    make "my app.c" 2>&1 | "$helpers/make" | grep -Fq "\`make my\ app\`"
+    python "my demo.py" 2>&1 | "$helpers/python" | grep -Fq "\`cd my\ files\`"
+    python "wrong/my demo.py" 2>&1 | "$helpers/python" | grep -Fq "\`python my\ files/my\ demo.py\`"
+'
+
 echo "- _helpless gets the end of a failed command's long output, plus its command line"
 run "$IMAGE" bash --login -c '
     export HELP50=$(mktemp)

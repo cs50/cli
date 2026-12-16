@@ -165,6 +165,8 @@ function help50() {
 }
 
 # Define any of these hooks before sourcing this file to override its default.
+# Pass text explicitly (even "") or pipe it in. A bare helper like _alert
+# reads redirected stdin to EOF and can stall the prompt.
 #   _helped              Command succeeded, was interrupted or suspended, or was ignored
 #   _helpful ADVICE      A helper has advice or a C executable appears out of date
 #   _helpless OUTPUT CMD No helper had advice for CMD. OUTPUT may be empty.
@@ -179,8 +181,7 @@ if ! type _helpful >/dev/null 2>&1; then
             alias $name=_rhetorical
         done
 
-        local output=$(_ansi "$1")
-        _alert "$output"
+        _ansi "$1" | _alert
     }
 fi
 if ! type _helpless >/dev/null 2>&1; then

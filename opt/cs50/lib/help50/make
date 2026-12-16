@@ -9,7 +9,7 @@ if [[ "$output" =~ $regex ]]; then
 
     # A directory may be the intended working directory
     if [[ -d "${BASH_REMATCH[1]}" ]]; then
-        echo "Cannot run \`make\` on a directory. Did you mean to run \`cd ${BASH_REMATCH[1]}\` instead?"
+        printf 'Cannot run `make` on a directory. Did you mean to run `cd %q` instead?\n' "${BASH_REMATCH[1]}"
         exit
     fi
 
@@ -17,7 +17,7 @@ if [[ "$output" =~ $regex ]]; then
     if [[ "${BASH_REMATCH[1]}" == *?.c ]]; then
         base="${BASH_REMATCH[1]%.c}"
         if [[ -n "$base" && ! -d "$base" ]]; then
-            echo "Did you mean to run \`make ${base}\` instead?"
+            printf 'Did you mean to run `make %q` instead?\n' "$base"
             exit
         fi
     fi
@@ -36,7 +36,7 @@ if [[ "$output" =~ $regex ]]; then
         dir=$(_find -type f "$file")
         echo -n "There isn't a file called \`$file\` in your current directory."
         if [[ ! -z "$dir" ]]; then
-            echo " Did you mean to run \`cd $dir\` first?"
+            printf ' Did you mean to run `cd %q` first?\n' "$dir"
         else
             echo
         fi

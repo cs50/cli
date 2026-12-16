@@ -13,7 +13,7 @@ if [[ "$output" =~ $regex ]]; then
     parent=$(_find -type d "$dir")
     echo -n "There isn't a directory called \`$dir\` in your current directory."
     if [[ ! -z "$parent" ]]; then
-        echo " Did you mean to run \`cd $parent\` first?"
+        printf ' Did you mean to run `cd %q` first?\n' "$parent"
     else
         echo
     fi

@@ -4,7 +4,7 @@
 
 # Catch common attempts to run Python programs under Valgrind
 if [[ "$1" == "python" || "$1" == *.py ]]; then
-    _alert "$(_ansi "Afraid \`valgrind\` does not support Python programs!")"
+    _ansi "Afraid \`valgrind\` does not support Python programs!" | _alert
     exit 1
 fi
 
