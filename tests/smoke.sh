@@ -28,8 +28,10 @@ run "$IMAGE" bash --login -c 'valgrind python x.py < /dev/null; test $? -eq 1' 2
 echo "- _fold wraps without a terminal"
 run "$IMAGE" bash --login -c '. /opt/cs50/lib/cli; TERM= _fold "$(printf "a %.0s" {1..100})"' | head -n 1 | grep -qE '^.{1,80}$'
 
+# Enable errexit inside each test body, after the login profile has run.
 echo "- CLI formatters accept pipes and prefer explicit text over redirected input"
-run "$IMAGE" bash --login -ec '
+run "$IMAGE" bash --login -c '
+    set -e
     . /opt/cs50/lib/cli
     text=$(printf "%s\n" "-n" "Use \`ls\` or \\c")
     expected=$(printf "\033[33m-n\nUse \033[1mls\033[22m or %s\033[39m" "\\c")
@@ -41,7 +43,8 @@ run "$IMAGE" bash --login -ec '
 '
 
 echo "- _find accepts a name on stdin with or without a type filter"
-run "$IMAGE" bash --login -ec '
+run "$IMAGE" bash --login -c '
+    set -e
     . /opt/cs50/lib/cli
     WORKDIR=$(mktemp -d)
     cd "$WORKDIR"
@@ -55,7 +58,8 @@ run "$IMAGE" bash --login -ec '
 '
 
 echo "- _sure keeps a piped question separate from the answer"
-run "$IMAGE" bash --login -ec '
+run "$IMAGE" bash --login -c '
+    set -e
     . /opt/cs50/lib/cli
     printf "YES\n" | _sure "Continue?"
     printf y | _sure "Continue?"
@@ -70,6 +74,11 @@ run "$IMAGE" bash --login -ec '
     out=$(echo y | script -qec "$question" /dev/null)
     [[ "$out" == *"Continue [y/N] "* ]]
     if echo n | script -qec "$question" /dev/null > /dev/null; then exit 1; fi
+
+    # Bare calls at a terminal return at once instead of waiting for text.
+    bare=". /opt/cs50/lib/cli; _alert; _ansi; _fold; _find; echo done"
+    out=$(timeout 5 script -qec "$bare" /dev/null < /dev/null)
+    [[ "$out" == *done* ]]
 '
 
 echo "- help50 formats a directory suggestion and keeps reply aliases in the shell"
