@@ -1,4 +1,4 @@
-# bash completion for make
+# Complete make targets from C filenames without the .c extension
 
 _make() {
     local cur
@@ -6,16 +6,10 @@ _make() {
     cur="${COMP_WORDS[COMP_CWORD]}"
     if [[ ${cur} != -* ]]; then
 
-        # Back up nullglob setting
+        # Temporarily enable nullglob so an unmatched *.c yields no suggestions
         local glob=$(shopt -p nullglob)
-
-        # No suggestion when no .c files exist
         shopt -s nullglob
-
-        # Complete C filenames without the .c extension
         COMPREPLY=( $(compgen -W "$(for f in *.c; do echo ${f%.c}; done)" -- ${cur}) )
-
-        # Restore nullglob setting
         eval "${glob}" &> /dev/null
         return 0
     fi

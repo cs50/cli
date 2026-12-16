@@ -1,7 +1,7 @@
 #!/bin/bash
 
-# Adapted from https://github.com/devcontainers/features/blob/main/src/docker-outside-of-docker/install.sh. 
-# If docker-ce is installed, shadows its own.
+# Forward Docker CLI requests to the host socket via socat.
+# Adapted from https://github.com/devcontainers/features/blob/main/src/docker-outside-of-docker/install.sh
 
 SOURCE_SOCKET=/var/run/docker-host.sock
 TARGET_SOCKET=/var/run/docker.sock

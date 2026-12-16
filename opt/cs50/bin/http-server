@@ -11,21 +11,21 @@ port="-p 8080"
 options="--no-dotfiles"
 t="-t0"
 
-# Check for app.py or wsgi.py
+# Confirm before serving a possible Flask app as static files
 if [[ -f app.py ]] || [[ -f wsgi.py ]]; then
     if ! _sure "Are you sure you want to run \`http-server\` and not \`flask\`?"; then
         exit 1
     fi
 fi
 
-# Check for path
+# Confirm a lone path argument other than . or ./
 if [[ $# -eq 1 ]] && [[ $1 != -* ]] && [[ ! $1 =~ ^\./?$ ]]; then
     if ! _sure "Are you sure you want to serve \`${1}\` and not your current directory?"; then
         exit 1
     fi
 fi
 
-# Override default options
+# Apply overrides and pass through other arguments
 while test ${#} -gt 0
 do
     if [[ "$1" == "-a" ]]; then
@@ -68,10 +68,8 @@ do
     fi
 done
 
-# Kill any process listing on the specified port
-# using regex to handle -pxxxx, -p xxxx, --port xxxx, --port=xxxx
+# Extract the port number and stop processes using that TCP port
 fuser --kill -TERM "${port//[^0-9]}/tcp" &>/dev/null
 
-# Spawn http-server, suppressing
-# (node:56) [DEP0066] DeprecationWarning: OutgoingMessage.prototype._headers is deprecated
+# Suppress Node.js deprecation warnings
 NODE_OPTIONS=--no-deprecation /usr/local/bin/http-server $a $c $cors $i $port $t $options

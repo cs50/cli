@@ -4,7 +4,8 @@
 
 output=$(cat)
 
-# touch cs50.py && python -c "import cs50; cs50.get_int" && python -c "from cs50 import get_int"
+# A local module can shadow an installed or standard library module
+# touch cs50.py && python -c "from cs50 import get_int"
 regex="AttributeError: module 'cs50' has no attribute '.*'|ImportError: cannot import name '.*' from 'cs50'"
 if [[ "$output" =~ $regex ]]; then
     if [[ -f cs50.py ]]; then
@@ -13,7 +14,7 @@ if [[ "$output" =~ $regex ]]; then
     fi
 fi
 
-# touch re.py && python -c "import re; re.search" && python -c "from re import search"
+# touch re.py && python -c "from re import search"
 regex="AttributeError: module 're' has no attribute '.*'|ImportError: cannot import name '.*' from 're'"
 if [[ "$output" =~ $regex ]]; then
     if [[ -f re.py ]]; then
@@ -22,7 +23,7 @@ if [[ "$output" =~ $regex ]]; then
     fi
 fi
 
-# touch re.py && python -c "import string; string.digits" && python -c "from string import digits"
+# touch string.py && python -c "from string import digits"
 regex="AttributeError: module 'string' has no attribute '.*'|ImportError: cannot import name '.*' from 'string'"
 if [[ "$output" =~ $regex ]]; then
     if [[ -f string.py ]]; then
@@ -35,10 +36,10 @@ fi
 regex="python: can't open file '(.*\.py)': \[Errno 2\] No such file or directory"
 if [[ "$output" =~ $regex ]]; then
 
-    # Relative path from $PWD (file doesn't exist, so don't require it to)
+    # Resolve the missing file's path relative to the current directory
     path=$(realpath --canonicalize-missing --relative-to=. "${BASH_REMATCH[1]}")
 
-    # If command was `python baz.py` (i.e., without a dirname)
+    # For a bare filename, suggest changing directories
     if [[ -n "$path" && "$path" == $(basename "$path") ]]; then
         dir=$(_find -type f "$path")
         echo -n "There isn't a file called \`$path\` in your current directory."
@@ -50,7 +51,7 @@ if [[ "$output" =~ $regex ]]; then
         exit
     fi
 
-    # If command was `python bar/baz.py` (i.e., with a dirname)
+    # For a path with a directory, suggest a corrected path
     if [[ -n "$path" ]]; then
         base=$(basename "$path")
         dir=$(_find -type f "$base")

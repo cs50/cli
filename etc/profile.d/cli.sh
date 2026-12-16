@@ -1,10 +1,10 @@
-# If not root
+# Configure the shell for non-root users
 if [ `id -u` -ne 0 ]; then
 
-    # $PATH
+    # Prefer CS50's command wrappers
     export PATH="/opt/cs50/bin":"/opt/bin":"$PATH"
 
-    # $PS1
+    # Show the current directory and Git branch when __git_ps1 is available
     _cwdSlashAtEnd () {
         TITLE="$(dirs +0)"
         TITLE="${TITLE%/}"
@@ -20,25 +20,24 @@ if [ `id -u` -ne 0 ]; then
     alias cowsay="/usr/games/cowsay"
     alias cp="cp -i"
     alias curl="curl --http2"
-    alias gdb="gdb -q" # Suppress gdb's startup output
-    alias grep="grep --color" # Suppress gdb's startup output
-    alias ls="ls --color -F --ignore=lost+found" # Add trailing slashes
+    alias gdb="gdb -q" # Hide the GDB startup banner
+    alias grep="grep --color"
+    alias ls="ls --color -F --ignore=lost+found" # Mark directories with a trailing slash
     alias mv="mv -i"
     alias pip="pip --no-cache-dir"
     alias python="python -q"
     alias rm="rm -i"
-    alias sudo="sudo " # Trailing space enables elevated command to be an alias
+    alias sudo="sudo " # The trailing space lets Bash expand the next alias
 
     # Editor
     export EDITOR="nano"
 
-    # File mode creation mask
+    # Make new files and directories private by default
     umask 0077
 
-    # History
-    # https://www.shellhacks.com/tune-command-line-history-bash/
-    export HISTCONTROL='ignoredups' # Ignore duplicates
-    export PROMPT_COMMAND='history -a' # Store Bash History Immediately
+    # Append new history at each prompt unless help50 replaces the hook
+    export HISTCONTROL='ignoredups' # Skip consecutive duplicates
+    export PROMPT_COMMAND='history -a'
 
     # Java
     export JAVA_HOME="/opt/jdk"
@@ -62,7 +61,7 @@ if [ `id -u` -ne 0 ]; then
     # Valgrind
     export VALGRIND_OPTS="--memcheck:leak-check=full --memcheck:show-leak-kinds=all --memcheck:track-origins=yes"
 
-    # Start help50 if enabled (only for interactive shells with a terminal, else `script` would hang, e.g., in `bash --login -c`)
+    # Restrict help50 to interactive terminals to keep `script` from hanging batch jobs
     if [[ $- == *i* && -t 0 ]] && help50 is-enabled > /dev/null; then
         help50 start
     fi
