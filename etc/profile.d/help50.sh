@@ -179,8 +179,7 @@ if ! type _helpful >/dev/null 2>&1; then
             alias $name=_rhetorical
         done
 
-        local output=$(_ansi "$1")
-        _alert "$output"
+        _ansi "$1" | _alert
     }
 fi
 if ! type _helpless >/dev/null 2>&1; then
