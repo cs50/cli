@@ -2,31 +2,28 @@
 
 . /opt/cs50/lib/cli
 
-# Arguments for sqlite3 itself. It runs its first non-option argument as a dot-command, rather than opening it
-# as a database, if that starts with a dot and a lowercase letter (e.g., `sqlite3 .hidden.db`). Here, a first
-# argument like that is a database if it is the only argument (as below) or names a file, so pass it as ./name.
-# One that follows an option (e.g., `sqlite3 -readonly .hidden.db`) is left to sqlite3.
+# SQLite can read a dot followed by a lowercase letter as a dot-command.
+# Prefix such a first argument with ./ if it's alone or names an existing file.
 args=("$@")
 if [[ "$1" == .[abcdefghijklmnopqrstuvwxyz]* ]] && [[ $# -eq 1 || -f "$1" ]]; then
     args[0]="./$1"
 fi
 
-# -nullvalue has to follow -table, since choosing an output mode resets how NULL is shown (as does choosing
-# one later, with another option or with .mode)
+# Pass -nullvalue after -table because changing output modes resets the NULL display
 
-# If data is coming from stdin (pipe or redirection)
+# Skip prompts when stdin is piped or redirected
 if [[ -p /dev/stdin || ! -t 0 ]]; then
     /usr/local/bin/sqlite3 -table -nullvalue NULL "${args[@]}" < /dev/stdin
     exit $?
 fi
 
-# If no command-line argument
+# Confirm starting without a database
 if [[ $# -eq 0 ]]; then
     if ! _sure "Are you sure you want to run \`sqlite3\` without a command-line argument (e.g., the filename of a database)?"; then
         exit 1
     fi
 
-# If one command-line argument
+# Confirm creation when the only argument is a new filename
 elif [[ $# -eq 1 ]] && [[ ! "$1" =~ ^- ]]; then
     if [[ ! -f "$1" ]]; then
         if [[ ! "$1" =~ \.db$ ]]; then
@@ -38,6 +35,7 @@ elif [[ $# -eq 1 ]] && [[ ! "$1" =~ ^- ]]; then
                 exit 1
             fi
         fi
+        # Create the database on disk before opening the interactive shell
         /usr/local/bin/sqlite3 "${args[@]}" "VACUUM;" # https://stackoverflow.com/a/51455470
     fi
 fi

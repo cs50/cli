@@ -1,10 +1,10 @@
 #!/bin/bash
-# Smoke-tests a built cs50/cli image. Usage: tests/smoke.sh [IMAGE]
-# Each check has a timeout so that a regression that hangs the shell fails loudly.
+# Smoke-test cs50/cli with tests/smoke.sh [IMAGE]
 
 set -o errexit -o nounset -o pipefail
 
 IMAGE="${1:-cs50/cli}"
+# Time out each container run in case the shell hangs.
 run() { timeout 60 docker run --rm "$@"; }
 
 echo "Checking $IMAGE"
@@ -34,7 +34,7 @@ run "$IMAGE" bash --login -c '
     _helpless() { printf "%s" "$1" > /tmp/output; printf "%s" "$2" > /tmp/cmd; }
     . /etc/profile.d/help50.sh
 
-    # A command that prints 3000 lines and then fails, as script(1) records it
+    # Simulate a long script(1) transcript ending in an error.
     { printf "$ ./slow\r\n"; seq 3000 | sed "s/$/\r/"; printf "Error: boom\r\n"; } > "$HELP50"
     set -o history; history -s ./slow; set +o history
     false; _help50
@@ -44,13 +44,13 @@ run "$IMAGE" bash --login -c '
     ! grep -qx 1000 /tmp/output &&
     test "$(tail -n 1 /tmp/output)" = "Error: boom" || exit 1
 
-    # A command that fails without output
+    # Report the failed command even when the transcript is empty.
     : > "$HELP50"
     set -o history; history -s ./slow; set +o history
     false; _help50
     test "$(cat /tmp/cmd)" = ./slow && test ! -s /tmp/output || exit 1
 
-    # A command run via help50 is reported as the command itself
+    # Report the failed command without the help50 prefix.
     : > "$HELP50"
     set -o history; history -s "help50 ./slow"; set +o history
     false; _help50
@@ -71,27 +71,27 @@ run "$IMAGE" bash --login -c '
         test "$(cat /tmp/result)" = "$2" || exit 1
     }
 
-    # check50 is ignored by default, whether typed by name, by path, or via help50
+    # Ignore check50 by name, by path, or via help50.
     expect_hook "check50 cs50/problems/2026/x/hello" helped
-    test ! -s "$HELP50" || exit 1 # Typescript still truncated
+    test ! -s "$HELP50" || exit 1 # Clear the transcript even for ignored commands.
     expect_hook "/usr/local/bin/check50 x" helped
     expect_hook "help50 check50 x" helped
 
-    # Other commands are not
+    # style50 is not ignored by default.
     expect_hook "style50 x" helpless
 
-    # Nor is a line of several commands, since the error could be any of theirs
+    # Another command in a list or pipeline could have failed.
     expect_hook "check50 x && make foo" helpless
     expect_hook "check50 x; make foo" helpless
     expect_hook "check50 x | less" helpless
 
-    # HELP50_IGNORE extends the list without replacing it
+    # HELP50_IGNORE extends the defaults.
     export HELP50_IGNORE="submit50 style50"
     expect_hook "style50 x" helped
     expect_hook "check50 x" helped
     expect_hook "./check50x" helpless
 
-    # A glob in HELP50_IGNORE is a name, not a pattern: it must not match files in the current directory
+    # Match names literally even when a glob would expand to a file.
     cd "$(mktemp -d)" && touch foo50
     export HELP50_IGNORE="*50"
     expect_hook "foo50" helpless
@@ -103,8 +103,7 @@ run "$IMAGE" bash --login -c '
     _helpless() { printf "%s" "$1" > /tmp/output; }
     . /etc/profile.d/help50.sh
 
-    # 35 MB (4 million lines) of output, then an error, as script(1) records it.
-    # Reading the whole file into a variable took ~2.4 s here and scaled linearly.
+    # Reading the whole transcript would delay the prompt.
     { printf "$ ./huge\r\n"; seq 1 4000000 | sed "s/$/\r/"; printf "Error: boom\r\n"; } > "$HELP50"
     size=$(stat -c %s "$HELP50")
     set -o history; history -s ./huge; set +o history
@@ -130,13 +129,13 @@ echo "- HELP50_DISABLED in the environment keeps help50 from starting, and says 
 run "$IMAGE" bash --login -c 'help50 is-enabled | grep -qx enabled'
 run --env HELP50_DISABLED=1 "$IMAGE" bash --login -c '
     out=$(help50 is-enabled); test $? -eq 1 && [[ "$out" == *HELP50_DISABLED=1* && "$out" == *unset* ]] || exit 1'
-# Values that read as false count as unset, so that setting the secret to 0 re-enables help50, as deleting it would
+# Treat false values of HELP50_DISABLED as unset.
 for value in 0 false FALSE no off ""; do
     run --env HELP50_DISABLED="$value" "$IMAGE" bash --login -c 'help50 is-enabled | grep -qx enabled'
 done
-# The lock file (help50 disable) is still honored when the environment doesn't disable
+# HELP50_DISABLED=0 still honors the lock file from help50 disable.
 run --env HELP50_DISABLED=0 "$IMAGE" bash --login -c 'help50 disable && ! help50 is-enabled && help50 enable && help50 is-enabled' > /dev/null
-# In an interactive shell on a pty (script provides one), help50 starts by default but not when disabled
+# Use script(1) to provide a terminal for automatic startup.
 run "$IMAGE" bash -c 'echo "help50 status; exit" | script -qc "bash --login -i" /dev/null' | grep -q '^started'
 run --env HELP50_DISABLED=1 "$IMAGE" bash -c 'echo "help50 status; exit" | script -qc "bash --login -i" /dev/null' | grep -q '^stopped'
 
@@ -200,45 +199,43 @@ run "$IMAGE" bash --login -c '
     python --version | grep -q "^Python 3\.15\." || { echo "unexpected $(python --version)" >&2; exit 1; }
     test "$(type -P python)" = /usr/local/bin/python || exit 1
 
-    # The optimization flags survived configure (a second bare ./configure used to discard them, leaving
-    # a default static build), and the shared libpython the final stage copies in is what python links to
+    # Check the build flags and the shared libpython used in the final image.
     python -c "import sysconfig, sys; a = sysconfig.get_config_var(\"CONFIG_ARGS\"); missing = [f for f in (\"--enable-optimizations\", \"--enable-shared\", \"--with-lto\") if f not in a]; sys.exit(f\"CONFIG_ARGS lacks {missing}: {a}\" if missing else 0)" || exit 1
     python -c "import sysconfig, sys; sys.exit(0 if sysconfig.get_config_var(\"Py_ENABLE_SHARED\") == 1 else \"Py_ENABLE_SHARED is not 1\")" || exit 1
     ldd /usr/local/bin/python3 | grep -q "libpython3.15.so.1.0 => /usr/local/lib/" || { echo "python3 does not resolve libpython from /usr/local/lib:"; ldd /usr/local/bin/python3; exit 1; } >&2
 
-    # --disable-test-modules took effect (the old --without-tests was not a CPython option and shipped 176 MB of tests)
+    # --disable-test-modules should omit both Lib/test and test extensions.
     test ! -d /usr/local/lib/python3.15/test || { echo "Lib/test is installed; --disable-test-modules did not take effect" >&2; exit 1; }
     python -c "import _testcapi" 2> /dev/null && { echo "_testcapi is installed; --disable-test-modules did not take effect" >&2; exit 1; }
 
-    # Every entry point imports and parses its arguments; print its output on failure
+    # Check that each CLI starts and handles --help.
     for c in check50 submit50 compare50 style50 cli50 render50 flask autopep8 pytest; do
         out=$("$c" --help 2>&1) || { printf "%s --help failed:\n%s\n" "$c" "$out" >&2; exit 1; }
     done
 
-    # Extension modules CPython was built against in the builder stage resolve in the final stage
-    # (decimal: 3.15 builds _decimal only against a system libmpdec, which the builder installs)
+    # Check _decimal explicitly because decimal has a pure Python fallback.
     python -c "import cs50, flask, flask_session, cachelib, numpy" || exit 1
     python -c "import bz2, ctypes, curses, decimal, lzma, readline, sqlite3, ssl, zlib" || exit 1
     python -c "import decimal, sys; sys.exit(0 if decimal.__name__ and \"_decimal\" in sys.modules else \"decimal is the pure-Python fallback, _decimal did not build\")" || exit 1
 
-    # zstd: CPython builds _zstd only if the builder has libzstd-dev, and compression.zstd does not import without it
+    # Exercise _zstd with a compression round trip.
     python -c "from compression import zstd; data = b\"cs50\" * 1000; assert zstd.decompress(zstd.compress(data)) == data" || { echo "compression.zstd does not work; _zstd did not build" >&2; exit 1; }
 
-    # dbm.gnu and dbm.ndbm: _gdbm and _dbm are built against libgdbm-dev and libgdbm-compat-dev in the builder and load only if the final stage has libgdbm and libgdbm-compat
+    # Exercise the dbm.gnu and dbm.ndbm backends.
     python -c "import dbm.gnu, dbm.ndbm, tempfile; d = tempfile.mkdtemp(); g = dbm.gnu.open(d + \"/gnu\", \"c\"); g[\"k\"] = \"v\"; assert g[\"k\"] == b\"v\"; g.close(); n = dbm.ndbm.open(d + \"/ndbm\", \"c\"); n[\"k\"] = \"v\"; assert n[\"k\"] == b\"v\"; n.close()" || { echo "dbm.gnu or dbm.ndbm does not work; _gdbm or _dbm did not build, or libgdbm is missing from the final stage" >&2; exit 1; }
 
-    # tkinter: _tkinter is built against tk-dev in the builder and loads only if the final stage has libtk (no display is needed for this)
+    # tkinter.Tcl() exercises _tkinter without a display.
     python -c "import tkinter, turtle; assert tkinter.Tcl().eval(\"expr 6 * 7\") == \"42\"" || { echo "tkinter does not load; _tkinter did not build, or libtk is missing from the final stage" >&2; exit 1; }
 
-    # No stdlib extension module is missing: configure found what each one needs in the builder ...
+    # Check which extensions configure marked as missing.
     python -c "import sysconfig, sys; m = sorted(k[7:-6].lower() for k, v in sysconfig.get_config_vars().items() if k.startswith(\"MODULE_\") and k.endswith(\"_STATE\") and v == \"missing\"); sys.exit(f\"CPython did not build {m}; the builder lacks their -dev packages\" if m else 0)" || exit 1
-    # ... and every one that was built loads in the final stage, which has to carry its runtime library
+    # Import each shared extension to catch missing runtime libraries.
     python -c "import importlib, pathlib, sysconfig; [importlib.import_module(p.name.split(\".\")[0]) for p in sorted(pathlib.Path(sysconfig.get_config_var(\"DESTSHARED\")).glob(\"*.so\"))]" || { echo "an extension module in lib-dynload does not load; its runtime library is missing from the final stage" >&2; exit 1; }
 
-    # Security floors pinned in the Dockerfile are what the image carries
+    # Check the minimum pip and certifi versions offline.
     pip install --quiet --no-index --dry-run "pip>=26.2.2" "certifi>=2026.10.19" || { echo "pip/certifi below pinned floor" >&2; exit 1; }
 
-    # compare50 and style50 do real work, not just --help (the code paths that broke on 3.14 run only during a comparison)
+    # Exercise comparison and style checks that --help skips.
     cd "$(mktemp -d)"
     printf "def total(xs):\n    s = 0\n    for x in xs:\n        s += x\n    return s\n\nprint(total([1, 2, 3]))\n" > a.py
     printf "def total(nums):\n    s = 0\n    for n in nums:\n        s += n\n    return s\n\nprint(total([4, 5, 6]))\n" > b.py
@@ -259,7 +256,7 @@ def client_hello(connect):
         try: conn, _ = server.accept(); conn.settimeout(10); hello.append(conn.recv(65536)); conn.close()
         except OSError: pass
     t = threading.Thread(target=sink); t.start(); connect(); t.join()
-    # A handshake record (0x16) carrying a ClientHello (0x01): a client that cannot build one sends a short alert or nothing
+    # Verify the handshake record (0x16) and ClientHello (0x01) before measuring.
     assert hello and hello[0][:1] == b"\x16" and hello[0][5:6] == b"\x01", f"{connect.__name__} sent no TLS ClientHello (first bytes: {hello[0][:7].hex() if hello else None}); TLS is broken in the image: is the openssl.conf.d drop-in valid?"
     return len(hello[0])
 def python():
@@ -280,9 +277,7 @@ echo "- language toolchains are on PATH and compile, link, and run"
 run "$IMAGE" bash --login -c '
     cd "$(mktemp -d)"
 
-    # C, as a student compiles it: make through the CS50 wrapper with the exported CC/CFLAGS/LDLIBS,
-    # a sanitizer build (requires the libclang-rt matching the installed clang), and gcc against libcs50.
-    # The program reads its input through libcs50 so that linking genuinely needs LDLIBS.
+    # Calling get_string forces the make, sanitizer, and GCC builds to link libcs50.
     test "$CC" = clang && test -n "$CFLAGS" && test -n "$LDLIBS" && test "$(type -P make)" = /opt/cs50/bin/make || { echo "CS50 make environment not exported" >&2; exit 1; }
     cat > hello.c <<"EOF"
 #include <cs50.h>
@@ -327,34 +322,32 @@ echo "- sqlite3 has the plain prompts and no banner, shows NULL as NULL, and ope
 run "$IMAGE" bash --login -c '
     cd "$(mktemp -d)"
 
-    # With SQL on stdin, as `sqlite3 file.db < file.sql` and check50 run it
+    # Check NULL formatting with SQL on stdin.
     out=$(echo "CREATE TABLE t (x); INSERT INTO t VALUES (NULL); SELECT x FROM t;" | sqlite3 test.db 2>&1) &&
         grep -qx "| NULL |" <<< "$out" || { printf "NULL is not shown as NULL with SQL on stdin:\n%s\n" "$out" >&2; exit 1; }
 
-    # At the prompt on a terminal (script provides one), with a statement that spans two lines
+    # Use a multiline statement to check both interactive prompts.
     out=$(printf "SELECT x\nFROM t;\n.quit\n" | script -qc "sqlite3 test.db" /dev/null 2>&1 | tr -d "\r")
     grep -qx "| NULL |" <<< "$out" || { printf "NULL is not shown as NULL at the prompt:\n%s\n" "$out" >&2; exit 1; }
     grep -qx "sqlite> SELECT x" <<< "$out" && grep -qx "   \.\.\.> FROM t;" <<< "$out" || { printf "sqlite3 does not show the sqlite> and ...> prompts:\n%s\n" "$out" >&2; exit 1; }
     ! grep -q "SQLite version" <<< "$out" || { printf "sqlite3 prints its banner (shell.c.patch did not take effect):\n%s\n" "$out" >&2; exit 1; }
 
-    # A dot-command after the name of a database still runs
+    # A dot-command after the database name should still run.
     test "$(sqlite3 test.db .tables < /dev/null)" = t || { echo "sqlite3 test.db .tables did not list the table" >&2; exit 1; }
 
-    # A database whose name starts with a dot is opened, not run as a dot-command (as sqlite3 itself would since 3.55):
-    # with SQL on stdin, when another argument follows it, and at the prompt
+    # Treat .hidden.db as a filename in both batch and interactive modes.
     echo "CREATE TABLE h (x); INSERT INTO h VALUES (50);" | sqlite3 .hidden.db && test -f .hidden.db &&
         echo "SELECT x FROM h;" | sqlite3 .hidden.db | grep -qx "| 50 |" || { echo "sqlite3 does not open a database named .hidden.db" >&2; exit 1; }
     test "$(sqlite3 .hidden.db .tables < /dev/null)" = h || { echo "sqlite3 .hidden.db .tables did not list the table" >&2; exit 1; }
     out=$(printf "SELECT x FROM h;\n.quit\n" | script -qc "sqlite3 .hidden.db" /dev/null 2>&1 | tr -d "\r")
     grep -qx "| 50 |" <<< "$out" || { printf "sqlite3 does not open .hidden.db at the prompt:\n%s\n" "$out" >&2; exit 1; }
 
-    # ... and is created at the prompt once the wrapper has asked, without an error
+    # Confirm creation of a new hidden database at the prompt.
     out=$(printf "y\n.quit\n" | script -qc "sqlite3 .new.db" /dev/null 2>&1 | tr -d "\r")
     test -s .new.db && ! grep -q "Error" <<< "$out" || { printf "sqlite3 .new.db did not create and open the database:\n%s\n" "$out" >&2; exit 1; }
 
-    # A dot-command typed in place of a database is asked about like any other new name, and answering y creates
-    # that file alone (sqlite3 would otherwise run it and then create a database named VACUUM;). Typed before a
-    # database, it is left to sqlite3 and creates nothing.
+    # Treat .tables alone as a filename and .schema before test.db as a command.
+    # A misread filename can leave a stray database named "VACUUM;".
     printf "y\n.quit\n" | script -qc "sqlite3 .tables" /dev/null > /dev/null 2>&1
     sqlite3 .schema test.db < /dev/null > /dev/null 2>&1
     test "$(ls -A | sort | tr "\n" " ")" = ".hidden.db .new.db .tables test.db " || { echo "unexpected files left by sqlite3: $(ls -A | sort | tr "\n" " ")" >&2; exit 1; }

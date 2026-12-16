@@ -2,17 +2,12 @@ on:
   - push
   - workflow_dispatch
 
-# Tags published per build (by branch; a pushed git tag is treated as "any other branch"):
-#   main:                      amd64, arm64, latest; canary*; ubuntu-<RELEASE>*
-#   a branch named ubuntu-<RELEASE> (RELEASE per the Dockerfile): ubuntu-<RELEASE>* only, so the image for an
-#                              Ubuntu release other than main's can be built and tested without touching canary
-#   any other branch named ubuntu-*: the build fails fast, since it would otherwise publish nothing
-#   any other branch:          canary*; <branch>* (with / replaced by -), so a dependent can pin to one branch's
-#                              image, e.g. cs50/cli:python-3.15, without canary moving under it. The build fails
-#                              fast if that name is not a valid Docker tag, is one main publishes (latest,
-#                              amd64, arm64, canary*, ubuntu-*), which a branch build must never overwrite, or
-#                              ends in -amd64 or -arm64, which is another branch's per-architecture tag
-# where * means the -amd64 and -arm64 tags plus a multi-arch manifest.
+# Published tags depend on the Git ref and the Dockerfile's RELEASE.
+#   main branch                  latest, canary, ubuntu-<RELEASE>
+#   ubuntu-<RELEASE> branch      ubuntu-<RELEASE> only
+#   other ubuntu-* branches      rejected before publishing
+#   other branches and Git tags  canary and the validated ref name (/ becomes -)
+# Platform tags end in -amd64 or -arm64. For latest, use amd64 and arm64.
 
 jobs:
   build-amd64:
@@ -24,13 +19,13 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
-      - name: Log into Docker Hub
+      - name: Log in to Docker Hub
         uses: docker/login-action@v4
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Setup Python
+      - name: Set up Python
         uses: actions/setup-python@v7
         with:
           python-version: "3.15"
@@ -61,9 +56,8 @@ jobs:
           fi
           echo "release=$release" >> "$GITHUB_OUTPUT"
 
-          # The <branch> tags, for any ref other than main and ubuntu-<RELEASE>: the name must be a valid
-          # Docker tag once / becomes - (with room for the -amd64 and -arm64 suffixes), and must not be a
-          # tag the main build publishes, or a branch named latest would replace the production image
+          # Leave room for architecture suffixes and prevent collisions with
+          # reserved tags and other builds' per-architecture tags.
           if [[ "$GITHUB_REF" != refs/heads/main && "$GITHUB_REF" != refs/heads/ubuntu-* ]]; then
               tag="${GITHUB_REF_NAME//\//-}"
               [[ "$tag" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,121}$ ]] || { echo "::error::$GITHUB_REF_NAME cannot be published as Docker tag cs50/cli:$tag"; exit 1; }
@@ -108,13 +102,13 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
-      - name: Log into Docker Hub
+      - name: Log in to Docker Hub
         uses: docker/login-action@v4
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
 
-      - name: Setup Python
+      - name: Set up Python
         uses: actions/setup-python@v7
         with:
           python-version: "3.15"
@@ -145,7 +139,7 @@ jobs:
           fi
           echo "release=$release" >> "$GITHUB_OUTPUT"
 
-          # As in build-amd64
+          # Keep tag validation in sync with build-amd64.
           if [[ "$GITHUB_REF" != refs/heads/main && "$GITHUB_REF" != refs/heads/ubuntu-* ]]; then
               tag="${GITHUB_REF_NAME//\//-}"
               [[ "$tag" =~ ^[A-Za-z0-9_][A-Za-z0-9_.-]{0,121}$ ]] || { echo "::error::$GITHUB_REF_NAME cannot be published as Docker tag cs50/cli:$tag"; exit 1; }
@@ -191,7 +185,7 @@ jobs:
       RELEASE: ${{ needs.build-amd64.outputs.release }}
       TAG: ${{ needs.build-amd64.outputs.tag }}
     steps:
-      - name: Log into Docker Hub
+      - name: Log in to Docker Hub
         uses: docker/login-action@v4
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
@@ -229,8 +223,7 @@ jobs:
           --amend cs50/cli:ubuntu-"$RELEASE"-arm64
           docker manifest push cs50/cli:ubuntu-"$RELEASE"
 
-      # Rebuild dependents on the branch of the same name, if they have one
-      - name: Re-deploy dependents
+      - name: Trigger dependent builds on matching branches
         if: ${{ github.ref == 'refs/heads/main' || github.ref == format('refs/heads/ubuntu-{0}', needs.build-amd64.outputs.release) }}
         uses: actions/github-script@v9
         with:

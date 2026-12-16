@@ -1,87 +1,40 @@
-"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
-" Maintainer: 
-"       Amir Salihefendic
-"       http://amix.dk - amix@amix.dk
-"
-" Version: 
-"       5.0 - 29/05/12 15:43:36
-"
-" Blog_post: 
-"       http://amix.dk/blog/post/19691#The-ultimate-Vim-configuration-on-Github
-"
-" Awesome_version:
-"       Get this config, nice color schemes and lots of plugins!
-"
-"       Install the awesome version from:
-"
-"           https://github.com/amix/vimrc
-"
-" Syntax_highlighted:
-"       http://amix.dk/vim/vimrc.html
-"
-" Raw_version: 
-"       http://amix.dk/vim/vimrc.txt
-"
-" Sections:
-"    -> General
-"    -> VIM user interface
-"    -> Colors and Fonts
-"    -> Files and backups
-"    -> Text, tab and indent related
-"    -> Visual mode related
-"    -> Moving around, tabs and buffers
-"    -> Status line
-"    -> Editing mappings
-"    -> vimgrep searching and cope displaying
-"    -> Spell checking
-"    -> Misc
-"    -> Helper functions
-"
-"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
+" Adapted from Amir Salihefendic's vimrc 5.0 (amix@amix.dk)
+" https://github.com/amix/vimrc
 
+" General
 
-"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
-" => General
-"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
-" Sets how many lines of history VIM has to remember
 set history=500
 
-" Enable filetype plugins
 filetype plugin on
 filetype indent on
 
-" Set to auto read when a file is changed from the outside
+" Reload externally changed files when the buffer has no unsaved edits
 set autoread
 
-" With a map leader it's possible to do extra key combinations
-" like <leader>w saves the current file
+" Use a comma as the leader key
 let mapleader = ","
 let g:mapleader = ","
 
-" Fast saving
+" Force a write with <leader>w
 nmap <leader>w :w!<cr>
 
-" :W sudo saves the file 
-" (useful for handling the permission-denied error)
+" Write the current file with sudo using :W
 command W w !sudo tee % > /dev/null
 
+" User interface
 
-"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
-" => VIM user interface
-"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
-" Set 7 lines to the cursor - when moving vertically using j/k
+" Keep seven lines of context above and below the cursor when possible
 set so=7
 
-" Avoid garbled characters in Chinese language windows OS
+" Reload the menus in English
 let $LANG='en' 
 set langmenu=en
 source $VIMRUNTIME/delmenu.vim
 source $VIMRUNTIME/menu.vim
 
-" Turn on the WiLd menu
 set wildmenu
 
-" Ignore compiled files
+" Exclude compiled files and backups from filename completion
 set wildignore=*.o,*~,*.pyc
 if has("win16") || has("win32")
     set wildignore+=*/.git/*,*/.hg/*,*/.svn/*,*/.DS_Store
@@ -89,61 +42,37 @@ else
     set wildignore+=.git\*,.hg\*,.svn\*
 endif
 
-"Always show current position
 set ruler
-
-" Height of the command bar
 set cmdheight=2
 
-" A buffer becomes hidden when it is abandoned
+" Keep unsaved edits when switching buffers
 set hid
 
-" Configure backspace so it acts as it should act
+" Allow backspacing over indentation, line breaks, and the start of an edit
 set backspace=eol,start,indent
 set whichwrap+=<,>,h,l
 
-" In many terminal emulators the mouse works just fine, thus enable it.
-"if has('mouse')
-"  set mouse=a
-"endif
-
-" Ignore case when searching
+" Ignore case in searches unless the pattern contains uppercase letters
 set ignorecase
-
-" When searching try to be smart about cases 
 set smartcase
-
-" Highlight search results
 set hlsearch
-
-" Makes search act like search in modern browsers
 set incsearch 
-
-" Don't redraw while executing macros (good performance config)
 set lazyredraw 
-
-" For regular expressions turn magic on
 set magic
 
-" Show matching brackets when text indicator is over them
+" Briefly show the matching bracket as you type
 set showmatch 
-" How many tenths of a second to blink when matching brackets
 set mat=2
 
-" No annoying sound on errors
+" Suppress bells for error messages
 set noerrorbells
 set novisualbell
 set t_vb=
+
 set tm=500
 
-" Add a bit extra margin to the left
-"set foldcolumn=1
+" Colors and encoding
 
-
-"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
-" => Colors and Fonts
-"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
-" Enable syntax highlighting
 syntax enable 
 
 try
@@ -153,7 +82,6 @@ endtry
 
 set background=dark
 
-" Set extra options when running in GUI mode
 if has("gui_running")
     set guioptions-=T
     set guioptions-=e
@@ -161,132 +89,98 @@ if has("gui_running")
     set guitablabel=%M\ %t
 endif
 
-" Set utf8 as standard encoding and en_US as the standard language
 set encoding=utf8
 
-" Use Unix as the standard file type
+" Prefer Unix line endings and recognize DOS and Mac files
 set ffs=unix,dos,mac
 
-
-"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
-" => Files, backups and undo
-"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
-" Turn backup off, since most stuff is in SVN, git et.c anyway...
+" Disable backups and swap files
 set nobackup
 set nowb
 set noswapfile
 
+" Indentation and wrapping
 
-"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
-" => Text, tab and indent related
-"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
-" Use spaces instead of tabs
+" Use four spaces per indentation level
 set expandtab
-
-" Be smart when using tabs ;)
 set smarttab
-
-" 1 tab == 4 spaces
 set shiftwidth=4
 set tabstop=4
 
-" Linebreak on 500 characters
+" Wrap at word boundaries. The CS50 settings below override textwidth.
 set lbr
 set tw=500
+set ai
+set si
+set wrap
 
-set ai "Auto indent
-set si "Smart indent
-set wrap "Wrap lines
+" Visual mode
 
-
-""""""""""""""""""""""""""""""
-" => Visual mode related
-""""""""""""""""""""""""""""""
-" Visual mode pressing * or # searches for the current selection
-" Super useful! From an idea by Michael Naumann
+" Use * and # to search for the selection (idea by Michael Naumann)
 vnoremap <silent> * :call VisualSelection('f', '')<CR>
 vnoremap <silent> # :call VisualSelection('b', '')<CR>
 
+" Navigation, windows, buffers, and tabs
 
-"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
-" => Moving around, tabs, windows and buffers
-"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
-" Treat long lines as break lines (useful when moving around in them)
+" Move by screen line within wrapped text
 map j gj
 map k gk
 
-" Map <Space> to / (search) and Ctrl-<Space> to ? (backwards search)
+" Search forward with Space and backward with Ctrl+Space
 map <space> /
 map <c-space> ?
 
-" Disable highlight when <leader><cr> is pressed
+" Clear search highlighting
 map <silent> <leader><cr> :noh<cr>
 
-" Smart way to move between windows
+" Move between windows with Ctrl+h/j/k/l
 map <C-j> <C-W>j
 map <C-k> <C-W>k
 map <C-h> <C-W>h
 map <C-l> <C-W>l
 
-" Close the current buffer
+" Delete the current buffer without closing its window
 map <leader>bd :Bclose<cr>
 
-" Close all the buffers
+" Delete all buffers
 map <leader>ba :bufdo bd<cr>
 
-" Useful mappings for managing tabs
+" Manage tabs
 map <leader>tn :tabnew<cr>
 map <leader>to :tabonly<cr>
 map <leader>tc :tabclose<cr>
 map <leader>tm :tabmove 
 map <leader>t<leader> :tabnext 
 
-" Let 'tl' toggle between this and the last accessed tab
+" Switch to the previously active tab with <leader>tl
 let g:lasttab = 1
 nmap <Leader>tl :exe "tabn ".g:lasttab<CR>
 au TabLeave * let g:lasttab = tabpagenr()
 
-
-" Opens a new tab with the current buffer's path
-" Super useful when editing files in the same directory
+" Start :tabedit in the current file's directory
 map <leader>te :tabedit <c-r>=expand("%:p:h")<cr>/
 
-" Switch CWD to the directory of the open buffer
+" Change to the current file's directory
 map <leader>cd :cd %:p:h<cr>:pwd<cr>
 
-" Specify the behavior when switching between buffers 
+" Reuse an open window for quickfix results when possible
 try
   set switchbuf=useopen,usetab,newtab
   set stal=2
 catch
 endtry
 
-" Return to last edit position when opening files (You want this!)
-" autocmd BufReadPost *
-"      \ if line("'\"") > 0 && line("'\"") <= line("$") |
-"      \   exe "normal! g`\"" |
-"      \ endif
-" Remember info about open buffers on close
-" set viminfo^=%
+" Status line
 
-
-""""""""""""""""""""""""""""""
-" => Status line
-""""""""""""""""""""""""""""""
-" Always show the status line
 set laststatus=2
-
-" Format the status line
 set statusline=\ %{HasPaste()}%F%m%r%h\ %w\ \ CWD:\ %r%{getcwd()}%h\ \ \ Line:\ %l
 
+" Editing shortcuts
 
-"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
-" => Editing mappings
-"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
-" Remap VIM 0 to first non-blank character
+" Jump to the first nonblank character with 0
 map 0 ^
 
-" Move a line of text using ALT+[jk] or Comamnd+[jk] on mac
+" Move lines with Alt+j/k or Command+j/k on macOS
 nmap <M-j> mz:m+<cr>`z
 nmap <M-k> mz:m-2<cr>`z
 vmap <M-j> :m'>+<cr>`<my`>mzgv`yo`z
@@ -299,7 +193,7 @@ if has("mac") || has("macunix")
   vmap <D-k> <M-k>
 endif
 
-" Delete trailing white space on save, useful for Python and CoffeeScript ;)
+" Strip trailing whitespace when saving Python and CoffeeScript files
 func! DeleteTrailingWS()
   exe "normal mz"
   %s/\s\+$//ge
@@ -308,71 +202,45 @@ endfunc
 autocmd BufWrite *.py :call DeleteTrailingWS()
 autocmd BufWrite *.coffee :call DeleteTrailingWS()
 
+" Search and quickfix
 
-"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
-" => Ag searching and cope displaying
-"    requires ag.vim - it's much better than vimgrep/grep
-"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
-" When you press gv you Ag after the selected text
+" These search mappings use the :Ag command provided by ag.vim
 vnoremap <silent> gv :call VisualSelection('gv', '')<CR>
-
-" Open Ag and put the cursor in the right position
 map <leader>g :Ag 
 
-" When you press <leader>r you can search and replace the selected text
+" Start a substitution across the buffer using the selected text
 vnoremap <silent> <leader>r :call VisualSelection('replace', '')<CR>
 
-" Do :help cope if you are unsure what cope is. It's super useful!
-"
-" When you search with Ag, display your results in cope by doing:
-"   <leader>cc
-"
-" To go to the next search result do:
-"   <leader>n
-"
-" To go to the previous search results do:
-"   <leader>p
-"
+" Open the quickfix window, copy a buffer to a tab, or jump between results
 map <leader>cc :botright cope<cr>
 map <leader>co ggVGy:tabnew<cr>:set syntax=qf<cr>pgg
 map <leader>n :cn<cr>
 map <leader>p :cp<cr>
 
+" Spell checking
 
-"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
-" => Spell checking
-"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
-" Pressing ,ss will toggle and untoggle spell checking
 map <leader>ss :setlocal spell!<cr>
 
-" Shortcuts using <leader>
+" Find the next or previous misspelling, add a word, or suggest corrections
 map <leader>sn ]s
 map <leader>sp [s
 map <leader>sa zg
 map <leader>s? z=
 
+" Other shortcuts
 
-"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
-" => Misc
-"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
-" Remove the Windows ^M - when the encodings gets messed up
+" Remove carriage returns
 noremap <Leader>m mmHmt:%s/<C-V><cr>//ge<cr>'tzt'm
 
-" Quickly open a buffer for scribble
+" Open plain text or Markdown notes
 map <leader>q :e ~/buffer<cr>
-
-" Quickly open a markdown buffer for scribble
 map <leader>x :e ~/buffer.md<cr>
 
-" Toggle paste mode on and off
+" Toggle paste mode
 map <leader>pp :setlocal paste!<cr>
 
+" Helper functions
 
-
-
-"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
-" => Helper functions
-"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
 function! CmdLine(str)
     exe "menu Foo.Bar :" . a:str
     emenu Foo.Bar
@@ -400,8 +268,7 @@ function! VisualSelection(direction, extra_filter) range
     let @" = l:saved_reg
 endfunction
 
-
-" Returns true if paste mode is enabled
+" Show a status line label only in paste mode
 function! HasPaste()
     if &paste
         return 'PASTE MODE  '
@@ -409,7 +276,7 @@ function! HasPaste()
     return ''
 endfunction
 
-" Don't close window, when deleting a buffer
+" Switch buffers before deleting the current one to keep the window open
 command! Bclose call <SID>BufcloseCloseIt()
 function! <SID>BufcloseCloseIt()
    let l:currentBufNum = bufnr("%")
@@ -430,17 +297,11 @@ function! <SID>BufcloseCloseIt()
    endif
 endfunction
 
-"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
-" => CS50
-"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
+" CS50 overrides
 
-" http://unix.stackexchange.com/a/5285
+" Wrap long lines on screen without inserting newlines
 set formatoptions-=tc
-
-" http://stackoverflow.com/a/2280128/5156190
-" this turns off physical line wrapping (ie: automatic insertion of newlines)
 set textwidth=0 wrapmargin=0
 
-" don't put comments at the beginning of lines while editing python files
-" http://stackoverflow.com/a/354422
+" Use C-style indentation unless a file type supplies its own indent expression
 set cindent

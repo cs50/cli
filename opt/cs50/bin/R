@@ -11,12 +11,10 @@ options=(
     R "$@"
 )
 
-# If TTY
+# Allocate a TTY only when stdin is a terminal
 if [[ -t 0 ]]; then
     options=(--tty "${options[@]}")
     docker run "${options[@]}"
-
-# If pipe
 else
     cat | docker run "${options[@]}"
 fi

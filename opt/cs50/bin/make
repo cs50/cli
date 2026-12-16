@@ -1,18 +1,14 @@
 #!/bin/bash
 
-# If a single target and not an option
+# Treat a lone C source file or directory as a likely target mistake
 if [[ $# -eq 1 ]] && [[ "$1" != -* ]]; then
-
-    # If target ends with .c or is a directory
     if [[ "$1" == *?.c || -d "$1" ]]; then
 
-        # Don't suppress "Nothing to be done" with --silent
+        # Keep "Nothing to be done" visible and signal failure so help50 can respond
         /usr/bin/make "$1"
-
-        # Else make exits with 0
         exit 1
     fi
 fi
 
-# Don't echo recipes
+# Rebuild targets without echoing recipes
 /usr/bin/make --always-make --silent "$@"

@@ -7,13 +7,13 @@ output=$(cat)
 regex="make: Nothing to be done for '(.*)'"
 if [[ "$output" =~ $regex ]]; then
 
-    # If target is a directory
+    # A directory may be the intended working directory
     if [[ -d "${BASH_REMATCH[1]}" ]]; then
         echo "Cannot run \`make\` on a directory. Did you mean to run \`cd ${BASH_REMATCH[1]}\` instead?"
         exit
     fi
 
-    # If target ends with .c
+    # Suggest the executable name unless it names a directory
     if [[ "${BASH_REMATCH[1]}" == *?.c ]]; then
         base="${BASH_REMATCH[1]%.c}"
         if [[ -n "$base" && ! -d "$base" ]]; then
@@ -27,12 +27,12 @@ fi
 regex="make: \*\*\* No rule to make target '(.*)'"
 if [[ "$output" =~ $regex ]]; then
 
-    # If no .c file for target
+    # Infer the source filename from the missing target
     file="${BASH_REMATCH[1]}"
     [[ "$file" == *.c ]] || file="$file.c"
     if [[ ! -f "$file" ]]; then
 
-        # Search recursively for .c file
+        # Suggest the parent directory for a unique match in the workspace
         dir=$(_find -type f "$file")
         echo -n "There isn't a file called \`$file\` in your current directory."
         if [[ ! -z "$dir" ]]; then

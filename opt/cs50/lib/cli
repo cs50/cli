@@ -4,16 +4,14 @@ function _alert() {
 
 function _ansi() {
 
-    # If command-line arguments (don't test -t 0, else arguments are ignored whenever stdin is redirected)
+    # Prefer arguments even when stdin is redirected
     if [[ $# -gt 0 ]]; then
         input="$*"
-
-    # If standard input
     else
         input=$(cat)
     fi
 
-    # Format backticks as bold
+    # Bold text enclosed in backticks
     local bold=$(printf '\033[1m')
     local normal=$(printf '\033[22m')
     echo "$input" | sed "s/\`\\([^\`]*\\)\`/${bold}\\1${normal}/g" | _fold
@@ -21,43 +19,37 @@ function _ansi() {
 
 function _find() {
 
-    # Usage
-    if [[ $# -eq 1 ]]; then # Files AND directories
+    # Accept a name with an optional -type filter
+    if [[ $# -eq 1 ]]; then
         local path="$1"
         local type=""
-    elif [[ $# -eq 3 && "$1" == "-type" && "$2" =~ ^[df]$ ]]; then # Files OR directories
+    elif [[ $# -eq 3 && "$1" == "-type" && "$2" =~ ^[df]$ ]]; then
         local type="$1 $2"
         local path="$3"
     else
         return
     fi
 
-    # Find $path in descendants of $WORKDIR, excluding hidden directories, most recently modified first
+    # Search the workspace by name, excluding hidden paths
     paths=$(find "$WORKDIR" -not -path "*/.*" -name "$path" -printf "%T+ %p\n" $type | sort -nr | awk '{print $2}' 2> /dev/null)
 
-    # Count paths
+    # Suggest a relative parent directory only for a unique match
     local count=$(echo "$paths" | grep -c .)
-
-    # If just one
     if [[ "$count" -eq 1 ]]; then
-
-        # Resolve absolute path to relative path
         realpath --relative-to=. "$(dirname "$paths")"
     fi
 }
 
 function _fold() {
 
-    # If command-line arguments (don't test -t 0, else arguments are ignored whenever stdin is redirected)
+    # Prefer arguments even when stdin is redirected
     if [[ $# -gt 0 ]]; then
         input="$*"
-
-    # If standard input
     else
         input=$(cat)
     fi
 
-    # Wrap long lines (default to 80 columns if no terminal, e.g., when piped)
+    # Wrap at the terminal width, falling back to 80 columns
     local cols=$(tput cols 2> /dev/null)
     [[ "$cols" =~ ^[0-9]+$ ]] || cols=80
     echo "$input" | fold --spaces --width=$cols

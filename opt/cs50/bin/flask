@@ -1,27 +1,24 @@
 #!/bin/bash
 
-# If $FLASK_APP isn't set, check for application.py (for backwards compatibility), else implicitly default to app.py
+# Prefer application.py for older projects unless FLASK_APP is set
 if [[ -z "$FLASK_APP" ]]; then
     if [[ -f "application.py" ]]; then
         export FLASK_APP="application.py"
     fi
 fi
 
-# Enable development mode by default
+# Set FLASK_ENV for compatibility and disable debugging by default
 export FLASK_ENV="${FLASK_ENV:-development}"
-
-# But not debug mode
 export FLASK_DEBUG="${FLASK_DEBUG:-0}"
 
-# If `flask run`
 if [[ "$1" == "run" ]]; then
 
-    # Default options
+    # Listen on all interfaces and reload on code changes by default
     host="--host=0.0.0.0"
     port="--port=5000"
     reload="--reload"
 
-    # Override default options
+    # Apply overrides and pass through other options
     options=""
     shift
     while test ${#} -gt 0
@@ -44,16 +41,11 @@ if [[ "$1" == "run" ]]; then
         shift
     done
 
-    # Kill any process listing on the specified port
-    # using regex to handle -pxxxx, -p xxxx, --port xxxx, --port=xxxx
+    # Extract the port number and stop processes using that TCP port
     fuser --kill -TERM "${port//[^0-9]}/tcp" &> /dev/null
 
-    # Execute monkey-patched flask
+    # Customize template reloading and error messages for `flask run`
     /usr/local/bin/python /opt/cs50/lib/flask run $host $port $reload $options
-
-# If not `flask run`
 else
-
-    # Execute flask
     /usr/local/bin/flask "$@"
 fi
