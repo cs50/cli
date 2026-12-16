@@ -92,7 +92,7 @@ fi
 regex="bash: \./([^\.]*): Permission denied"
 if [[ "$output" =~ $regex ]]; then
     if [[ $(file --brief --mime-type "${BASH_REMATCH[1]}") == "text/x-c" ]]; then
-        echo "Did you mean to give \`"${BASH_REMATCH[1]}"\` a name of \`"${BASH_REMATCH[1]}".c\` (and then compile it with \`make\`) instead?"
+        echo "Did you mean to give \`${BASH_REMATCH[1]}\` a name of \`${BASH_REMATCH[1]}.c\` (and then compile it with \`make\`) instead?"
         exit
     fi
 fi

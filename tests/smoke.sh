@@ -151,6 +151,14 @@ run "$IMAGE" bash --login -c 'out=$(help50 cd nothere 2>&1); test $? -eq 1 && te
 run "$IMAGE" bash --login -c 'cd "$(mktemp -d)" && touch foo.c && out=$(help50 ./foo.c 2>&1); test $? -eq 126 && test "$out" = "bash: ./foo.c: Permission denied"'
 run "$IMAGE" bash --login -c 'cd "$(mktemp -d)" && mkdir foo && out=$(help50 ./foo 2>&1); test $? -eq 126 && test "$out" = "bash: ./foo: Is a directory"'
 
+echo "- help50 preserves repeated spaces in C filename suggestions"
+run "$IMAGE" bash --login -c '
+    cd "$(mktemp -d)" || exit 1
+    printf "#include <stdio.h>\nint main(void) { return 0; }\n" > "my  file"
+    out=$(echo "bash: ./my  file: Permission denied" | /opt/cs50/lib/help50/bash)
+    [[ "$out" == *"\`my  file\`"*"\`my  file.c\`"* ]]
+'
+
 echo "- help50 alone prints usage and exits 0"
 run "$IMAGE" bash --login -c 'help50 | grep -q "^Usage: help50 COMMAND" && help50 -h > /dev/null && help50 --help > /dev/null'
 
@@ -169,6 +177,23 @@ run "$IMAGE" bash --login -c '
     out=$(help50 cd nothere 2>&1); test $? -eq 1 && [[ "$out" == *"cd: nothere: No such file or directory" ]] || exit 1
     help50 is-enabled > /dev/null && test "$(help50 status)" = started || exit 1
 '
+
+echo "- flask run accepts an attached host starting with s and an attached port"
+run "$IMAGE" bash --login -c '
+    # Inspect the arguments without stopping processes or starting a server.
+    fuser() { :; }
+    function /usr/local/bin/python() { echo "$*"; }
+    out=$(source /opt/cs50/bin/flask run -hserver -p5050)
+    test "$out" = "/opt/cs50/lib/flask run -hserver -p5050 --reload"
+'
+
+echo "- Vim searches forward and backward for the visual selection"
+run "$IMAGE" vim -Nu NONE -i NONE -n -es \
+    -c 'source /etc/vim/vimrc.local' \
+    -c 'call setline(1, ["foo bar", "foo", "foo bar", "bar", "foo bar"])' \
+    -c 'normal 3G0v$*' -c 'call assert_equal(5, line("."))' \
+    -c 'normal 3G0v$#' -c 'call assert_equal(1, line("."))' \
+    -c 'if !empty(v:errors) | cquit | endif' -c 'qa!'
 
 echo "- Python is 3.15, built with the configure flags the Dockerfile asks for, and the CS50 Python tools run"
 run "$IMAGE" bash --login -c '
