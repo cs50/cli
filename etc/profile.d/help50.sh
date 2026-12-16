@@ -165,6 +165,8 @@ function help50() {
 }
 
 # Define any of these hooks before sourcing this file to override its default.
+# Pass text explicitly (even "") or pipe it in. A bare helper like _alert
+# reads redirected stdin to EOF and can stall the prompt.
 #   _helped              Command succeeded, was interrupted or suspended, or was ignored
 #   _helpful ADVICE      A helper has advice or a C executable appears out of date
 #   _helpless OUTPUT CMD No helper had advice for CMD. OUTPUT may be empty.
