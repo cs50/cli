@@ -17,9 +17,9 @@ RUN apt update && \
 # Install Go
 # https://go.dev/dl/
 RUN cd /tmp && \
-    curl --remote-name --location https://go.dev/dl/go1.27.4.linux-${BUILDARCH}.tar.gz && \
-    tar xzf go1.27.4.linux-${BUILDARCH}.tar.gz && \
-    rm --force go1.27.4.linux-${BUILDARCH}.tar.gz && \
+    curl --remote-name --location https://go.dev/dl/go1.27.5.linux-${BUILDARCH}.tar.gz && \
+    tar xzf go1.27.5.linux-${BUILDARCH}.tar.gz && \
+    rm --force go1.27.5.linux-${BUILDARCH}.tar.gz && \
     mv go /opt/ && \
     mkdir --parent /opt/bin && \
     ln --symbolic /opt/go/bin/* /opt/bin/ && \
@@ -42,7 +42,7 @@ RUN cd /tmp && \
 # Install Node.js with n
 RUN curl --location https://raw.githubusercontent.com/tj/n/master/bin/n --output /usr/local/bin/n && \
     chmod a+x /usr/local/bin/n && \
-    n 26.14.0
+    n 26.15.1
 
 
 # Install http-server
@@ -112,8 +112,8 @@ RUN apt update && \
 # the updater can exit successfully without installing the requested version.
 # https://github.com/ruby/rubygems/issues/10173
 RUN echo "gem: --no-document" > /etc/gemrc && \
-    gem update --system 4.0.25 && \
-    { test "$(gem --version)" = 4.0.25 || { echo "RubyGems is $(gem --version), not 4.0.25; gem update --system exits 0 even when it fails to install the update" >&2; exit 1; }; } && \
+    gem update --system 4.0.26 && \
+    { test "$(gem --version)" = 4.0.26 || { echo "RubyGems is $(gem --version), not 4.0.26; gem update --system exits 0 even when it fails to install the update" >&2; exit 1; }; } && \
     gem install --force \
         jekyll \
         pygments.rb \
